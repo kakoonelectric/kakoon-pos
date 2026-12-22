@@ -326,6 +326,7 @@
                   <th class="px-3 py-3.5 text-right">ราคาขาย</th>
                   <th class="px-3 py-3.5 text-right admin-only">กำไร/ชิ้น</th>
                   <th class="px-3 py-3.5 text-center">คงเหลือ</th>
+                  <th class="px-3 py-3.5 text-center">สถานะ</th>
                   <th class="px-4 py-3.5 text-right">จัดการ</th>
                 </tr>
               </thead>
@@ -1373,7 +1374,7 @@
 
     // ==================== POS ====================
     function renderCategories() {
-      const cats = ['ทั้งหมด', ...new Set(state.products.map(p => p.category || 'อื่นๆ'))];
+      const cats = ['ทั้งหมด', ...new Set(state.products.filter(p => p.active !== false).map(p => p.category || 'อื่นๆ'))];
       document.getElementById('posCategoryPills').innerHTML = cats.map(c => `
         <button onclick="selectedCategory='${escapeHtml(c)}';renderCategories();renderPosProducts();"
           class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition border ${
@@ -1385,6 +1386,7 @@
     function renderPosProducts() {
       const q = (document.getElementById('posSearchInput').value || '').trim().toLowerCase();
       const filtered = state.products.filter(p => {
+        if (p.active === false) return false;
         const matchCat = selectedCategory === 'ทั้งหมด' || p.category === selectedCategory;
         const matchQ = !q || p.name.toLowerCase().includes(q) || (p.sku || '').toLowerCase().includes(q) || (p.barcode || '').toLowerCase().includes(q);
         return matchCat && matchQ;
@@ -1395,23 +1397,24 @@
         return;
       }
       grid.innerHTML = filtered.map(p => {
-        const out = p.stock <= 0, low = p.stock > 0 && p.stock <= 5;
+        const out = Number(p.stock || 0) <= 0, low = p.stock > 0 && p.stock <= 5;
         const imgHtml = p.image
           ? `<img src="${p.image}" class="w-full h-24 object-cover rounded-xl mb-2 border border-slate-100" />`
           : `<div class="w-full h-20 rounded-xl mb-2 bg-slate-100 flex items-center justify-center text-slate-300"><i class="fa-solid fa-box-open text-2xl"></i></div>`;
         return `
           <button onclick="addToCart('${p.id}')" ${out ? 'disabled' : ''}
-            class="text-left bg-white rounded-2xl p-2.5 border border-slate-200 shadow-card hover:border-brandBlue hover:shadow-md transition flex flex-col justify-between ${out ? 'opacity-50 cursor-not-allowed' : 'active:scale-95'}">
+            class="text-left bg-white rounded-2xl p-2.5 border ${out ? 'border-red-200 bg-red-50/30 opacity-75 cursor-not-allowed' : 'border-slate-200 hover:border-brandBlue hover:shadow-md active:scale-95'} shadow-card transition flex flex-col justify-between">
             <div>
               ${imgHtml}
               <div class="flex items-start justify-between gap-1">
                 <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-brandBlue font-medium truncate">${escapeHtml(p.category || 'ทั่วไป')}</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold shrink-0 ${out ? 'bg-red-100 text-red-600' : low ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}">${out ? 'หมด' : p.stock}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold shrink-0 ${out ? 'bg-red-100 text-red-600' : low ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}">${out ? 'สินค้าหมด' : p.stock}</span>
               </div>
               ${p.sku ? `<p class="text-[10px] font-mono text-slate-400 mt-1">${escapeHtml(p.sku)}</p>` : ''}<p class="font-semibold text-xs sm:text-sm text-slate-800 ${p.sku ? 'mt-0.5' : 'mt-1'} line-clamp-2">${escapeHtml(p.name)}</p>
             </div>
-            <div class="flex items-baseline justify-between mt-1.5 pt-1 border-t border-slate-100">
-              <span class="font-bold text-brandBlue text-base">฿${fmt(p.price)}</span>
+            <div class="flex items-center justify-between mt-1.5 pt-1.5 border-t border-slate-100 gap-1">
+              <span class="font-bold ${out ? 'text-slate-400 line-through' : 'text-brandBlue'} text-base">฿${fmt(p.price)}</span>
+              ${out ? '<span class="text-[10px] font-bold bg-red-600 text-white px-2 py-0.5 rounded-lg">สินค้าหมด</span>' : ''}
             </div>
           </button>`;
       }).join('');
@@ -1442,7 +1445,8 @@
     function addToCart(productId) {
       const p = state.products.find(x => x.id === productId);
       if (!p) return;
-      if (p.stock <= 0) return showToast('สินค้าหมดสต๊อก');
+      if (p.active === false) return showToast('สินค้านี้ปิดการขายอยู่ (Inactive)');
+      if (Number(p.stock || 0) <= 0) return showToast('สินค้าหมด');
       const existing = cart.find(x => x.id === productId);
       if (existing) {
         if (existing.qty >= p.stock) return showToast('จำนวนในตะกร้าครบตามสต๊อกแล้ว');
@@ -1615,25 +1619,32 @@
       const isAdmin = currentUser && currentUser.role === 'admin';
       const tbody = document.getElementById('inventoryTableBody');
       if (!filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-slate-400">ไม่มีรายการสินค้า</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center py-8 text-slate-400">ไม่มีรายการสินค้า</td></tr>';
         return;
       }
       tbody.innerHTML = filtered.map(p => {
         const profit = Number(p.price) - Number(p.cost);
         const low = p.stock <= 5;
+        const isActive = p.active !== false;
         const thumb = p.image
-          ? `<img src="${p.image}" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" />`
-          : `<div class="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-300 shrink-0"><i class="fa-solid fa-box"></i></div>`;
+          ? `<img src="${p.image}" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0 ${isActive ? '' : 'grayscale opacity-50'}" />`
+          : `<div class="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-300 shrink-0 ${isActive ? '' : 'opacity-50'}"><i class="fa-solid fa-box"></i></div>`;
         return `
-          <tr class="hover:bg-slate-50">
+          <tr class="hover:bg-slate-50 ${isActive ? '' : 'bg-slate-50/70 opacity-75'}">
             <td class="px-4 py-2.5">
-              <div class="flex items-center gap-2.5">${thumb}<div><div class="font-semibold text-slate-800">${escapeHtml(p.name)}</div><div class="text-[11px] text-slate-400 font-mono">${p.sku ? `<span class="text-brandBlue font-semibold mr-1.5">${escapeHtml(p.sku)}</span>` : ''}${escapeHtml(p.barcode || '-')}</div></div></div>
+              <div class="flex items-center gap-2.5">${thumb}<div><div class="font-semibold ${isActive ? 'text-slate-800' : 'text-slate-400 line-through'}">${escapeHtml(p.name)}</div><div class="text-[11px] text-slate-400 font-mono">${p.sku ? `<span class="text-brandBlue font-semibold mr-1.5">${escapeHtml(p.sku)}</span>` : ''}${escapeHtml(p.barcode || '-')}</div></div></div>
             </td>
             <td class="px-3 py-2.5 text-xs text-slate-600">${escapeHtml(p.category || '-')}</td>
             <td class="px-3 py-2.5 text-right text-amber-700 ${isAdmin ? '' : 'hidden'}">฿${fmt(p.cost)}</td>
             <td class="px-3 py-2.5 text-right font-semibold text-brandBlue">฿${fmt(p.price)}</td>
             <td class="px-3 py-2.5 text-right text-emerald-600 font-medium ${isAdmin ? '' : 'hidden'}">฿${fmt(profit)}</td>
-            <td class="px-3 py-2.5 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-bold ${low ? 'bg-red-100 text-red-700' : 'bg-emerald-50 text-emerald-700'}">${p.stock}</span></td>
+            <td class="px-3 py-2.5 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-bold ${p.stock <= 0 ? 'bg-red-600 text-white' : low ? 'bg-amber-100 text-amber-700' : 'bg-emerald-50 text-emerald-700'}">${p.stock <= 0 ? 'หมด' : p.stock}</span></td>
+            <td class="px-3 py-2.5 text-center">
+              <button onclick="toggleProductActive('${p.id}')" title="คลิกเพื่อสลับสถานะ Active / Inactive"
+                class="px-2.5 py-1 rounded-full text-[11px] font-bold transition ${isActive ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-slate-200 text-slate-600 hover:bg-slate-300'}">
+                ${isActive ? 'Active' : 'Inactive'}
+              </button>
+            </td>
             <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-1">
               <button onclick="openRestockModal('${p.id}')" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-700 text-xs font-semibold hover:bg-amber-200">+เติม</button>
               <button onclick="editProduct('${p.id}')" class="px-2 py-1 rounded-lg bg-blue-50 text-brandBlue text-xs font-semibold hover:bg-blue-100"><i class="fa-solid fa-pen"></i></button>
@@ -1695,11 +1706,20 @@
         cost: Math.max(0, Number(document.getElementById('prodCostInput').value) || 0),
         price: Math.max(0, Number(document.getElementById('prodPriceInput').value) || 0),
         stock: Math.max(0, parseInt(document.getElementById('prodStockInput').value, 10) || 0),
+        active: id ? ((state.products.find(x => x.id === id) || {}).active !== false) : true,
         image: document.getElementById('prodImageData').value || ''
       };
       if (id) { const idx = state.products.findIndex(x => x.id === id); if (idx >= 0) state.products[idx] = data; }
       else state.products.unshift(data);
       saveStateAndSync(); closeModal('productModal'); renderAll(); showToast('บันทึกสินค้าเรียบร้อย');
+    }
+    function toggleProductActive(id) {
+      const p = state.products.find(x => x.id === id);
+      if (!p) return;
+      p.active = (p.active === false) ? true : false;
+      saveStateAndSync();
+      renderAll();
+      showToast(p.active ? `เปิดขาย "${p.name}" (Active) แล้ว` : `ปิดขาย "${p.name}" (Inactive) แล้ว`);
     }
     function deleteProduct(id) {
       const p = state.products.find(x => x.id === id);
