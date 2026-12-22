@@ -1640,8 +1640,11 @@
       saveStateAndSync(); closeModal('productModal'); renderAll(); showToast('บันทึกสินค้าเรียบร้อย');
     }
     function deleteProduct(id) {
+      const p = state.products.find(x => x.id === id);
+      if (!p) return;
+      if (!confirm(`ต้องการลบสินค้า "${p.name}" ออกจากระบบใช่หรือไม่?\n(หากลบแล้วจะไม่สามารถกู้คืนได้)`)) return;
       state.products = state.products.filter(x => x.id !== id);
-      saveStateAndSync(); renderAll(); showToast('ลบสินค้าแล้ว');
+      saveStateAndSync(); renderAll(); showToast('ลบสินค้า "' + p.name + '" แล้ว');
     }
     function openRestockModal(id) {
       const p = state.products.find(x => x.id === id); if (!p) return;
