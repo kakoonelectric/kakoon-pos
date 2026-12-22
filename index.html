@@ -985,6 +985,24 @@
     </div>
   </div>
 
+  <div id="confirmDeleteModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[70] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-xs overflow-hidden shadow-2xl">
+      <div class="bg-red-600 text-white px-5 py-3.5 flex items-center gap-2">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span class="font-bold text-sm">ยืนยันการลบสินค้า</span>
+      </div>
+      <div class="p-5 space-y-4 text-center">
+        <p class="text-sm text-slate-700">ต้องการลบสินค้า <b id="delProdName" class="text-slate-900"></b> ใช่หรือไม่?</p>
+        <p class="text-[11px] text-red-500">หากลบแล้วจะไม่สามารถกู้คืนได้</p>
+        <input type="hidden" id="delProdId" />
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button onclick="closeModal('confirmDeleteModal')" class="py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-sm font-semibold">ยกเลิก</button>
+          <button onclick="executeDeleteProduct()" class="py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold shadow-sm">ยืนยันลบ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900/95 backdrop-blur text-white px-5 py-2.5 rounded-full text-xs font-medium shadow-xl z-50 hidden"></div>
 
   <!-- Firebase SDKs -->
@@ -1047,6 +1065,8 @@
     let scannerMode = 'pos';
     let firestoreDb = null;
     let unsubRoom = null;
+    let unsubSales = null;
+    let isCloudLoaded = false;
     let isRemoteUpdating = false;
     let salesFilterMode = 'all';
 
@@ -1175,17 +1195,25 @@
 
     function saveStateAndSync() {
       saveLocal();
-      if (firestoreDb && !isRemoteUpdating) {
+      if (firestoreDb && !isRemoteUpdating && isCloudLoaded) {
         setSyncStatus('syncing', 'Syncing...');
         firestoreDb.collection('kakoon_pos_rooms').doc(state.settings.roomCode).set({
           products: state.products,
-          sales: state.sales,
           goodsReceipts: state.goodsReceipts,
           stockMovements: state.stockMovements,
           stockCounts: state.stockCounts,
           users: state.users,
           updatedAt: Date.now()
         }, { merge: true }).then(() => setSyncStatus('online', 'Online')).catch(() => setSyncStatus('offline', 'Offline'));
+      }
+    }
+
+    function saveSaleToCloud(saleRecord) {
+      if (firestoreDb && !isRemoteUpdating) {
+        firestoreDb.collection('kakoon_pos_rooms').doc(state.settings.roomCode)
+          .collection('sales').doc(String(saleRecord.id))
+          .set(saleRecord)
+          .catch(() => {});
       }
     }
 
@@ -1211,25 +1239,58 @@
         if (!firebase.apps.length) firebase.initializeApp(config);
         firestoreDb = firebase.firestore();
         if (unsubRoom) unsubRoom();
+        if (unsubSales) unsubSales();
+        isCloudLoaded = false;
         setSyncStatus('syncing', 'Syncing...');
-        unsubRoom = firestoreDb.collection('kakoon_pos_rooms').doc(state.settings.roomCode).onSnapshot((doc) => {
+        const roomRef = firestoreDb.collection('kakoon_pos_rooms').doc(state.settings.roomCode);
+
+        unsubRoom = roomRef.onSnapshot((doc) => {
           if (doc.exists) {
             const data = doc.data();
             isRemoteUpdating = true;
             if (Array.isArray(data.products)) state.products = data.products;
-            if (Array.isArray(data.sales)) state.sales = data.sales;
             if (Array.isArray(data.goodsReceipts)) state.goodsReceipts = data.goodsReceipts;
             if (Array.isArray(data.stockMovements)) state.stockMovements = data.stockMovements;
             if (Array.isArray(data.stockCounts)) state.stockCounts = data.stockCounts;
             if (Array.isArray(data.users) && data.users.length) state.users = data.users;
+            // ดึงบิลเก่าที่อาจยังอยู่ใน array `sales` เดิมมาย้ายเข้า subcollection อัตโนมัติ
+            if (Array.isArray(data.sales) && data.sales.length) {
+              const existingIds = new Set(state.sales.map(s => String(s.id)));
+              data.sales.forEach(s => {
+                if (!existingIds.has(String(s.id))) {
+                  state.sales.push(s);
+                  saveSaleToCloud(s);
+                }
+              });
+              state.sales.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+            }
+            isCloudLoaded = true;
             saveLocal();
             renderAll();
             isRemoteUpdating = false;
           } else {
+            isCloudLoaded = true;
             saveStateAndSync();
           }
           setSyncStatus('online', 'Online');
         }, () => setSyncStatus('offline', 'Offline'));
+
+        // แยกฟังเฉพาะบิลขายแบบรายเอกสาร (subcollection) กันหลายเครื่องเซฟทับกัน
+        unsubSales = roomRef.collection('sales').orderBy('timestamp', 'desc').onSnapshot((snap) => {
+          const cloudSales = [];
+          snap.forEach(d => cloudSales.push(d.data()));
+          if (cloudSales.length > 0) {
+            const byId = new Map();
+            cloudSales.forEach(s => byId.set(String(s.id), s));
+            // เก็บบิลในเครื่องที่อาจยังไม่ได้อัปโหลด (offline) ไว้ด้วย
+            state.sales.forEach(s => {
+              if (!byId.has(String(s.id))) byId.set(String(s.id), s);
+            });
+            state.sales = Array.from(byId.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+            saveLocal();
+            renderSalesTable();
+          }
+        }, () => {});
       } catch (e) {
         setSyncStatus('offline', 'Offline');
       }
@@ -1509,6 +1570,7 @@
         if (prod) prod.stock = Math.max(0, prod.stock - item.qty);
       });
       state.sales.unshift(saleRecord);
+      saveSaleToCloud(saleRecord);
       saveStateAndSync();
       closeModal('promptPayModal'); closeModal('cashModal');
       clearCart(); renderAll(); showReceipt(saleRecord);
@@ -1642,9 +1704,18 @@
     function deleteProduct(id) {
       const p = state.products.find(x => x.id === id);
       if (!p) return;
-      if (!confirm(`ต้องการลบสินค้า "${p.name}" ออกจากระบบใช่หรือไม่?\n(หากลบแล้วจะไม่สามารถกู้คืนได้)`)) return;
+      document.getElementById('delProdId').value = p.id;
+      document.getElementById('delProdName').textContent = `"${p.name}"`;
+      openModal('confirmDeleteModal');
+    }
+    function executeDeleteProduct() {
+      const id = document.getElementById('delProdId').value;
+      const p = state.products.find(x => x.id === id);
       state.products = state.products.filter(x => x.id !== id);
-      saveStateAndSync(); renderAll(); showToast('ลบสินค้า "' + p.name + '" แล้ว');
+      closeModal('confirmDeleteModal');
+      saveStateAndSync();
+      renderAll();
+      showToast('ลบสินค้า "' + (p ? p.name : '') + '" แล้ว');
     }
     function openRestockModal(id) {
       const p = state.products.find(x => x.id === id); if (!p) return;
