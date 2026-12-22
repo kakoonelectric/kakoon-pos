@@ -790,14 +790,14 @@
     </div>
   </div>
 
-  <div id="scannerModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[60] hidden items-center justify-center p-4">
+  <div id="scannerModal" class="fixed inset-0 bg-slate-900/90 z-[60] hidden items-center justify-center p-4">
     <div class="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
       <div class="px-4 py-3.5 bg-gradient-to-r from-brandBlue to-brandDarkBlue text-white flex items-center justify-between">
         <span class="font-semibold text-sm"><i class="fa-solid fa-camera mr-2"></i>สแกนบาร์โค้ดด้วยกล้อง</span>
         <button onclick="closeScanner()" class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="p-3 bg-slate-900">
-        <div id="reader" class="w-full rounded-2xl overflow-hidden"></div>
+        <div id="reader" class="w-full min-h-[280px] rounded-2xl overflow-hidden bg-black"></div>
       </div>
       <div class="p-3.5 bg-white text-center text-xs text-slate-500">นำบาร์โค้ดมาวางในกรอบสี่เหลี่ยม ระบบจะอ่านอัตโนมัติ</div>
     </div>
@@ -2060,13 +2060,22 @@
     function openScanner(mode) {
       scannerMode = mode;
       openModal('scannerModal');
+      const readerEl = document.getElementById('reader');
+      readerEl.innerHTML = '';
+
+      const launch = () => {
+        setTimeout(() => {
+          startScannerCamera();
+        }, 250);
+      };
+
       if (html5QrCode) {
         html5QrCode.stop().catch(() => {}).finally(() => {
           html5QrCode = null;
-          startScannerCamera();
+          launch();
         });
       } else {
-        startScannerCamera();
+        launch();
       }
     }
 
@@ -2102,7 +2111,15 @@
           }, 150);
         },
         () => {}
-      ).catch(() => {
+      ).then(() => {
+        const v = document.querySelector('#reader video');
+        if (v) {
+          v.setAttribute('playsinline', 'true');
+          v.setAttribute('autoplay', 'true');
+          v.muted = true;
+          v.play().catch(() => {});
+        }
+      }).catch(() => {
         closeScanner();
         showToast('ไม่สามารถเปิดกล้องได้ กรุณาตรวจสอบสิทธิ์กล้อง');
       });
