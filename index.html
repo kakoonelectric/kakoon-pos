@@ -636,7 +636,7 @@
                 <th class="px-3 py-3.5">ชำระด้วย</th>
                 <th class="px-3 py-3.5 text-right">ยอดขาย</th>
                 <th class="px-3 py-3.5 text-right admin-only">กำไร</th>
-                <th class="px-4 py-3.5 text-right">ใบเสร็จ</th>
+                <th class="px-4 py-3.5 text-right">จัดการ</th>
               </tr>
             </thead>
             <tbody id="salesTableBody" class="divide-y divide-slate-100"></tbody>
@@ -996,6 +996,24 @@
         <div class="grid grid-cols-2 gap-2.5 pt-1">
           <button onclick="closeModal('confirmDeleteModal')" class="py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-sm font-semibold">ยกเลิก</button>
           <button onclick="executeDeleteProduct()" class="py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold shadow-sm">ยืนยันลบ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirmVoidSaleModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[70] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-xs overflow-hidden shadow-2xl">
+      <div class="bg-red-600 text-white px-5 py-3.5 flex items-center gap-2">
+        <i class="fa-solid fa-ban"></i>
+        <span class="font-bold text-sm">ยืนยันยกเลิกบิล (Void Bill)</span>
+      </div>
+      <div class="p-5 space-y-3 text-center">
+        <p class="text-sm text-slate-700">ต้องการยกเลิกบิล <b id="voidBillIdDisplay" class="font-mono text-slate-900"></b> ยอด <b id="voidBillTotalDisplay" class="text-red-600"></b> ใช่หรือไม่?</p>
+        <p class="text-[11px] text-slate-500 bg-slate-50 p-2 rounded-xl border border-slate-200/80">ระบบจะ<b>คืนสต๊อกสินค้า</b>ในบิลนี้อัตโนมัติ (ยกเว้นรายการขายด่วน) และไม่นำยอดไปคำนวณในรายงาน</p>
+        <input type="hidden" id="voidBillIdInput" />
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button onclick="closeModal('confirmVoidSaleModal')" class="py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-sm font-semibold">ปิด</button>
+          <button onclick="executeVoidSale()" class="py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold shadow-sm">ยืนยันยกเลิก</button>
         </div>
       </div>
     </div>
@@ -2065,10 +2083,11 @@
 
     function renderSalesTable() {
       const { filtered } = getFilteredSales();
-      document.getElementById('salesTotalRevenue').textContent = '฿' + fmt(filtered.reduce((s, b) => s + Number(b.total || 0), 0));
-      document.getElementById('salesTotalCost').textContent = '฿' + fmt(filtered.reduce((s, b) => s + Number(b.cost || 0), 0));
-      document.getElementById('salesTotalProfit').textContent = '฿' + fmt(filtered.reduce((s, b) => s + Number(b.profit || 0), 0));
-      document.getElementById('salesTotalBills').textContent = filtered.length;
+      const activeBills = filtered.filter(b => b.status !== 'voided');
+      document.getElementById('salesTotalRevenue').textContent = '฿' + fmt(activeBills.reduce((s, b) => s + Number(b.total || 0), 0));
+      document.getElementById('salesTotalCost').textContent = '฿' + fmt(activeBills.reduce((s, b) => s + Number(b.cost || 0), 0));
+      document.getElementById('salesTotalProfit').textContent = '฿' + fmt(activeBills.reduce((s, b) => s + Number(b.profit || 0), 0));
+      document.getElementById('salesTotalBills').textContent = activeBills.length;
       const isAdmin = currentUser && currentUser.role === 'admin';
       const tbody = document.getElementById('salesTableBody');
       if (!filtered.length) {
@@ -2077,23 +2096,71 @@
       }
       tbody.innerHTML = filtered.map(b => {
         const realIdx = state.sales.indexOf(b);
+        const isVoid = b.status === 'voided';
         return `
-        <tr class="hover:bg-slate-50">
-          <td class="px-4 py-3"><div class="font-bold text-slate-800">${escapeHtml(b.id)}</div><div class="text-[11px] text-slate-400">${escapeHtml(b.date)}</div></td>
+        <tr class="hover:bg-slate-50 ${isVoid ? 'bg-slate-50/70 opacity-65' : ''}">
+          <td class="px-4 py-3">
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold ${isVoid ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(b.id)}</span>
+              ${isVoid ? '<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-600 text-[10px] font-bold">ยกเลิกแล้ว</span>' : ''}
+            </div>
+            <div class="text-[11px] text-slate-400">${escapeHtml(b.date)}</div>
+            ${isVoid && b.voidedBy ? `<div class="text-[10px] text-red-500">ยกเลิกโดย ${escapeHtml(b.voidedBy)}</div>` : ''}
+          </td>
           <td class="px-3 py-3 text-xs text-slate-600">${escapeHtml(b.cashier || '-')}</td>
-          <td class="px-3 py-3 text-xs text-slate-600">${b.items.map(i => escapeHtml(i.name) + ' x' + i.qty).join(', ')}</td>
+          <td class="px-3 py-3 text-xs ${isVoid ? 'line-through text-slate-400' : 'text-slate-600'}">${b.items.map(i => escapeHtml(i.name) + ' x' + i.qty).join(', ')}</td>
           <td class="px-3 py-3 text-xs font-medium">${escapeHtml(b.method)}</td>
-          <td class="px-3 py-3 text-right font-bold text-brandBlue">฿${fmt(b.total)}</td>
-          <td class="px-3 py-3 text-right text-emerald-600 font-semibold ${isAdmin ? '' : 'hidden'}">฿${fmt(b.profit)}</td>
-          <td class="px-4 py-3 text-right"><button onclick="showReceipt(state.sales[${realIdx}])" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium"><i class="fa-solid fa-print"></i></button></td>
+          <td class="px-3 py-3 text-right font-bold ${isVoid ? 'line-through text-slate-400' : 'text-brandBlue'}">฿${fmt(b.total)}</td>
+          <td class="px-3 py-3 text-right font-semibold ${isVoid ? 'line-through text-slate-400' : 'text-emerald-600'} ${isAdmin ? '' : 'hidden'}">฿${fmt(b.profit)}</td>
+          <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+            <button onclick="showReceipt(state.sales[${realIdx}])" title="พิมพ์ใบเสร็จ" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium"><i class="fa-solid fa-print"></i></button>
+            ${(isAdmin && !isVoid) ? `<button onclick="openVoidSaleModal('${escapeHtml(b.id)}')" title="ยกเลิกบิล" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold"><i class="fa-solid fa-ban mr-1"></i>ยกเลิก</button>` : ''}
+          </td>
         </tr>`;
       }).join('');
     }
 
+    function openVoidSaleModal(billId) {
+      const b = state.sales.find(x => String(x.id) === String(billId));
+      if (!b || b.status === 'voided') return;
+      document.getElementById('voidBillIdInput').value = b.id;
+      document.getElementById('voidBillIdDisplay').textContent = b.id;
+      document.getElementById('voidBillTotalDisplay').textContent = '฿' + fmt(b.total);
+      openModal('confirmVoidSaleModal');
+    }
+
+    function executeVoidSale() {
+      const billId = document.getElementById('voidBillIdInput').value;
+      const b = state.sales.find(x => String(x.id) === String(billId));
+      if (!b || b.status === 'voided') { closeModal('confirmVoidSaleModal'); return; }
+
+      b.status = 'voided';
+      b.voidedBy = currentUser ? currentUser.displayName : 'Admin';
+      b.voidedAt = new Date().toLocaleString('th-TH');
+
+      // คืนสต๊อกสินค้าอัตโนมัติ (ยกเว้นรายการขายด่วน)
+      (b.items || []).forEach(item => {
+        if (item.isQuick) return;
+        const p = state.products.find(x => x.id === item.id);
+        if (p) {
+          const before = Number(p.stock || 0);
+          p.stock = before + Number(item.qty || 0);
+          logMovement(p.id, p.name, 'add', Number(item.qty || 0), before, p.stock, `คืนสต๊อก (ยกเลิกบิล ${b.id})`, '');
+        }
+      });
+
+      closeModal('confirmVoidSaleModal');
+      saveSaleToCloud(b);
+      saveStateAndSync();
+      renderAll();
+      showToast(`ยกเลิกบิล ${b.id} และคืนสต๊อกเรียบร้อย`);
+    }
+
     function exportSalesCSV() {
       const { filtered } = getFilteredSales();
+      const activeBills = filtered.filter(b => b.status !== 'voided');
       const headers = ['เลขบิล', 'วันที่', 'ผู้ขาย', 'วิธีชำระ', 'ส่วนลด', 'ยอดขาย', 'ต้นทุน', 'กำไร', 'รายการสินค้า'];
-      const rows = filtered.map(b => [b.id, b.date, b.cashier || '-', b.method, b.discount, b.total, b.cost, b.profit, b.items.map(i => `${i.sku ? '[' + i.sku + '] ' : ''}${i.name} x${i.qty}`).join(' | ')]);
+      const rows = activeBills.map(b => [b.id, b.date, b.cashier || '-', b.method, b.discount, b.total, b.cost, b.profit, b.items.map(i => `${i.sku ? '[' + i.sku + '] ' : ''}${i.name} x${i.qty}`).join(' | ')]);
       const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
       downloadBlob(csv, `kakoon-sales-${salesFilterMode}.csv`, 'text/csv;charset=utf-8;');
     }
