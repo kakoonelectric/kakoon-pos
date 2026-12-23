@@ -958,6 +958,9 @@
   <div id="receiptModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl">
       <div id="receiptPrintArea" class="p-5 text-sm text-slate-800 space-y-3">
+        <div id="recVoidBanner" class="hidden text-center border-2 border-red-600 bg-red-50 text-red-600 rounded-xl py-1.5 px-2 font-bold text-sm tracking-wide">
+          *** ยกเลิกแล้ว / VOID ***
+        </div>
         <div class="text-center border-b border-dashed border-slate-300 pb-3">
           <h3 id="recShopName" class="font-bold text-base">ค้าคูณ เครื่องเย็น อิเล็คทริค</h3>
           <p class="text-xs text-slate-500">โทร <span id="recShopPhone">096-3205061</span></p>
@@ -973,6 +976,10 @@
           <div class="flex justify-between font-bold text-base pt-1"><span>ยอดสุทธิ</span><span id="recTotal">฿0.00</span></div>
           <div class="flex justify-between text-slate-500"><span>ชำระโดย</span><span id="recMethod"></span></div>
           <div class="flex justify-between text-slate-500"><span>ผู้ทำรายการ</span><span id="recCashier"></span></div>
+          <div id="recVoidInfo" class="hidden pt-1.5 mt-1 border-t border-dashed border-red-300 text-red-600 text-[11px] space-y-0.5">
+            <div class="flex justify-between"><span>ยกเลิกโดย</span><span id="recVoidedBy" class="font-semibold"></span></div>
+            <div class="flex justify-between"><span>เวลายกเลิก</span><span id="recVoidedAt"></span></div>
+          </div>
         </div>
         <p class="text-center text-[11px] text-slate-400 pt-2">ขอบคุณที่ใช้บริการครับ</p>
       </div>
@@ -1597,13 +1604,22 @@
     }
 
     function showReceipt(sale) {
+      const isVoid = sale.status === 'voided';
+      document.getElementById('recVoidBanner').classList.toggle('hidden', !isVoid);
+      document.getElementById('recVoidInfo').classList.toggle('hidden', !isVoid);
+      if (isVoid) {
+        document.getElementById('recVoidedBy').textContent = sale.voidedBy || 'Admin';
+        document.getElementById('recVoidedAt').textContent = sale.voidedAt || '-';
+      }
       document.getElementById('recShopName').textContent = state.settings.shopName;
       document.getElementById('recShopPhone').textContent = state.settings.phone;
       document.getElementById('recBillId').textContent = 'เลขบิล: ' + sale.id;
       document.getElementById('recDate').textContent = sale.date;
-      document.getElementById('recItems').innerHTML = sale.items.map(i => `<div class="flex justify-between"><span>${escapeHtml(i.name)} x${i.qty}</span><span>฿${fmt(i.price * i.qty)}</span></div>`).join('');
+      document.getElementById('recItems').innerHTML = sale.items.map(i => `<div class="flex justify-between ${isVoid ? 'line-through text-slate-400' : ''}"><span>${escapeHtml(i.name)} x${i.qty}</span><span>฿${fmt(i.price * i.qty)}</span></div>`).join('');
       document.getElementById('recDiscount').textContent = '฿' + fmt(sale.discount);
-      document.getElementById('recTotal').textContent = '฿' + fmt(sale.total);
+      const totalEl = document.getElementById('recTotal');
+      totalEl.textContent = '฿' + fmt(sale.total);
+      totalEl.className = isVoid ? 'line-through text-red-500' : '';
       document.getElementById('recMethod').textContent = sale.method;
       document.getElementById('recCashier').textContent = sale.cashier || '-';
       openModal('receiptModal');
