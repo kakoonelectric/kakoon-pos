@@ -145,6 +145,9 @@
           <span id="syncStatusText" class="hidden sm:inline text-[11px]">Offline</span>
           <span class="bg-brandBlue/10 text-brandDarkBlue px-2 py-0.5 rounded-full font-bold text-[10px] font-mono" id="roomBadge">KAMKOON-01</span>
         </button>
+        <button onclick="openChangePasswordModal(null)" title="เปลี่ยนรหัสผ่าน" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-blue-50 text-slate-500 hover:text-brandBlue flex items-center justify-center transition border border-slate-200">
+          <i class="fa-solid fa-key text-sm"></i>
+        </button>
         <button onclick="handleLogout()" title="ออกจากระบบ" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-red-50 text-slate-500 hover:text-red-600 flex items-center justify-center transition border border-slate-200">
           <i class="fa-solid fa-right-from-bracket text-sm"></i>
         </button>
@@ -399,8 +402,9 @@
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <div class="text-sm">
-              ยอดรวมใบรับสินค้า: <span id="grDraftTotalAmount" class="text-xl font-bold text-brandBlue ml-1">฿0.00</span>
+            <div class="text-sm space-y-0.5">
+              <div>ยอดรวมใบรับสินค้า: <span id="grDraftTotalAmount" class="text-xl font-bold text-brandBlue ml-1">฿0.00</span></div>
+              <div class="text-xs text-slate-500">ทั้งหมด <b id="grDraftItemCount" class="text-slate-800">0</b> รายการ • รวม <b id="grDraftTotalQty" class="text-slate-800">0</b> ชิ้น</div>
             </div>
             <div class="flex gap-2">
               <button onclick="clearGrDraft()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-semibold hover:bg-slate-50">ล้างรายการ</button>
@@ -918,25 +922,6 @@
     </div>
   </div>
 
-  <div id="restockModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-3xl w-full max-w-xs overflow-hidden shadow-2xl">
-      <div class="bg-amber-500 text-white px-5 py-3.5 flex items-center justify-between">
-        <span class="font-bold text-sm"><i class="fa-solid fa-boxes-packing mr-1.5"></i>เติมสต๊อกด่วน</span>
-        <button onclick="closeModal('restockModal')" class="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      <div class="p-5 space-y-3">
-        <p id="restockProductName" class="font-semibold text-sm text-slate-800"></p>
-        <p class="text-xs text-slate-500">คงเหลือปัจจุบัน: <span id="restockCurrentQty" class="font-bold text-slate-900">0</span> ชิ้น</p>
-        <input type="hidden" id="restockProductId" />
-        <div>
-          <label class="text-xs text-slate-600">จำนวนที่ต้องการเพิ่ม</label>
-          <input id="restockAddQty" type="number" min="1" value="10" class="mt-1 w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-lg font-bold text-center" />
-        </div>
-        <button onclick="confirmRestock()" class="w-full py-3 bg-amber-500 hover:bg-amber-600 text-white rounded-2xl font-bold text-sm shadow-sm">เพิ่มสต๊อก</button>
-      </div>
-    </div>
-  </div>
-
   <div id="roomModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-3xl w-full max-w-xs overflow-hidden shadow-2xl">
       <div class="bg-brandDarkBlue text-white px-5 py-3.5 flex items-center justify-between">
@@ -1017,6 +1002,36 @@
           <button onclick="closeModal('confirmVoidSaleModal')" class="py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-sm font-semibold">ปิด</button>
           <button onclick="executeVoidSale()" class="py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold shadow-sm">ยืนยันยกเลิก</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="changePasswordModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[70] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl">
+      <div class="bg-gradient-to-r from-brandBlue to-brandDarkBlue text-white px-5 py-4 flex items-center justify-between">
+        <span class="font-bold text-sm"><i class="fa-solid fa-key mr-1.5"></i>แก้ไขรหัสผ่าน</span>
+        <button onclick="closeModal('changePasswordModal')" class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-5 space-y-3">
+        <input type="hidden" id="cpTargetUsername" />
+        <p class="text-xs text-slate-600 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/80">
+          บัญชี: <b id="cpTargetLabel" class="text-slate-900"></b>
+        </p>
+        <div id="cpOldPassWrap">
+          <label class="text-xs font-medium text-slate-600">รหัสผ่านเดิม *</label>
+          <input id="cpOldPass" type="password" placeholder="กรอกรหัสผ่านปัจจุบัน" class="mt-1 w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brandBlue" />
+        </div>
+        <div>
+          <label class="text-xs font-medium text-slate-600">รหัสผ่านใหม่ *</label>
+          <input id="cpNewPass" type="password" placeholder="กรอกรหัสผ่านใหม่" class="mt-1 w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brandBlue" />
+        </div>
+        <div>
+          <label class="text-xs font-medium text-slate-600">ยืนยันรหัสผ่านใหม่ *</label>
+          <input id="cpConfirmPass" type="password" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง" onkeydown="if(event.key==='Enter') saveChangedPassword();" class="mt-1 w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brandBlue" />
+        </div>
+        <button onclick="saveChangedPassword()" class="w-full py-3 bg-gradient-to-r from-brandBlue to-brandDarkBlue text-white rounded-2xl font-bold text-sm shadow-sm mt-1">
+          <i class="fa-solid fa-floppy-disk mr-1.5"></i>บันทึกรหัสผ่านใหม่
+        </button>
       </div>
     </div>
   </div>
@@ -1170,7 +1185,10 @@
             <p class="font-semibold text-slate-800">${escapeHtml(u.displayName)} <span class="text-xs font-mono text-slate-400">(@${escapeHtml(u.username)})</span></p>
             <p class="text-[11px] text-slate-500">สิทธิ์: ${u.role === 'admin' ? 'Admin (เจ้าของร้าน)' : 'Staff (พนักงาน)'}</p>
           </div>
-          ${u.username !== 'admin' ? `<button onclick="deleteUser(${idx})" class="text-xs text-red-600 hover:underline px-2 py-1">ลบ</button>` : '<span class="text-[10px] bg-blue-50 text-brandBlue px-2 py-0.5 rounded-full font-semibold">หลัก</span>'}
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="openChangePasswordModal('${escapeHtml(u.username)}')" class="text-xs bg-blue-50 hover:bg-blue-100 text-brandBlue font-semibold px-2.5 py-1 rounded-lg transition"><i class="fa-solid fa-key mr-1"></i>เปลี่ยนรหัส</button>
+            ${u.username !== 'admin' ? `<button onclick="deleteUser(${idx})" class="text-xs text-red-600 hover:underline px-2 py-1">ลบ</button>` : '<span class="text-[10px] bg-blue-50 text-brandBlue px-2 py-0.5 rounded-full font-semibold">หลัก</span>'}
+          </div>
         </div>
       `).join('');
     }
@@ -1203,6 +1221,44 @@
       saveStateAndSync();
       renderUsersList();
       showToast('ลบผู้ใช้แล้ว');
+    }
+
+    function openChangePasswordModal(targetUsername) {
+      if (!currentUser) return;
+      const uname = targetUsername || currentUser.username;
+      const u = state.users.find(x => x.username.toLowerCase() === String(uname).toLowerCase());
+      if (!u) return;
+      const isSelf = u.username.toLowerCase() === currentUser.username.toLowerCase();
+      document.getElementById('cpTargetUsername').value = u.username;
+      document.getElementById('cpTargetLabel').textContent = `${u.displayName} (@${u.username})`;
+      document.getElementById('cpOldPassWrap').classList.toggle('hidden', !isSelf && currentUser.role === 'admin');
+      document.getElementById('cpOldPass').value = '';
+      document.getElementById('cpNewPass').value = '';
+      document.getElementById('cpConfirmPass').value = '';
+      openModal('changePasswordModal');
+    }
+
+    function saveChangedPassword() {
+      const uname = document.getElementById('cpTargetUsername').value;
+      const u = state.users.find(x => x.username.toLowerCase() === String(uname).toLowerCase());
+      if (!u) return;
+      const isSelf = currentUser && u.username.toLowerCase() === currentUser.username.toLowerCase();
+      const oldPass = document.getElementById('cpOldPass').value.trim();
+      const newPass = document.getElementById('cpNewPass').value.trim();
+      const confirmPass = document.getElementById('cpConfirmPass').value.trim();
+
+      if (isSelf || !currentUser || currentUser.role !== 'admin') {
+        if (oldPass !== u.password) return showToast('รหัสผ่านเดิมไม่ถูกต้อง');
+      }
+      if (!newPass) return showToast('กรุณากรอกรหัสผ่านใหม่');
+      if (newPass !== confirmPass) return showToast('รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน');
+
+      u.password = newPass;
+      if (isSelf) currentUser.password = newPass;
+      saveStateAndSync();
+      renderUsersList();
+      closeModal('changePasswordModal');
+      showToast('เปลี่ยนรหัสผ่านเรียบร้อย');
     }
 
     // ==================== STORAGE & FIREBASE ====================
@@ -1576,6 +1632,24 @@
     }
 
     function completeSale(method) {
+      // ตรวจสอบสต๊อกล่าสุดก่อนตัดขายจริง ห้ามขายเกินจำนวนคงเหลือ (ห้ามติดลบ)
+      for (const item of cart) {
+        if (item.isQuick) continue;
+        const prod = state.products.find(p => p.id === item.id);
+        const avail = prod ? Number(prod.stock || 0) : 0;
+        if (!prod || prod.active === false) {
+          showToast(`ไม่สามารถขายได้: "${item.name}" ถูกปิดขายหรือลบไปแล้ว`);
+          return;
+        }
+        if (avail <= 0) {
+          showToast(`ไม่สามารถขายได้: "${item.name}" สินค้าหมด`);
+          return;
+        }
+        if (item.qty > avail) {
+          showToast(`ไม่สามารถขายได้: "${item.name}" คงเหลือเพียง ${avail} ชิ้น`);
+          return;
+        }
+      }
       const t = getCartTotals();
       const nowTs = Date.now();
       const billId = 'KK' + nowTs.toString().slice(-6);
@@ -1672,7 +1746,6 @@
               </button>
             </td>
             <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-1">
-              <button onclick="openRestockModal('${p.id}')" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-700 text-xs font-semibold hover:bg-amber-200">+เติม</button>
               <button onclick="editProduct('${p.id}')" class="px-2 py-1 rounded-lg bg-blue-50 text-brandBlue text-xs font-semibold hover:bg-blue-100"><i class="fa-solid fa-pen"></i></button>
               ${isAdmin ? `<button onclick="deleteProduct('${p.id}')" class="px-2 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-semibold hover:bg-red-100"><i class="fa-solid fa-trash"></i></button>` : ''}
             </td>
@@ -1763,24 +1836,6 @@
       renderAll();
       showToast('ลบสินค้า "' + (p ? p.name : '') + '" แล้ว');
     }
-    function openRestockModal(id) {
-      const p = state.products.find(x => x.id === id); if (!p) return;
-      document.getElementById('restockProductId').value = p.id;
-      document.getElementById('restockProductName').textContent = p.name;
-      document.getElementById('restockCurrentQty').textContent = p.stock;
-      document.getElementById('restockAddQty').value = 10; openModal('restockModal');
-    }
-    function confirmRestock() {
-      const id = document.getElementById('restockProductId').value;
-      const add = Math.max(1, parseInt(document.getElementById('restockAddQty').value, 10) || 0);
-      const p = state.products.find(x => x.id === id);
-      if (p) {
-        const before = p.stock; p.stock += add;
-        logMovement(p.id, p.name, 'add', add, before, p.stock, 'เติมสต๊อกด่วน', '');
-        saveStateAndSync(); renderAll(); showToast(`เติมสต๊อก +${add} ชิ้นแล้ว`);
-      }
-      closeModal('restockModal');
-    }
 
     // ==================== GOODS RECEIPT (WEIGHTED AVERAGE COST) ====================
     function calcWeightedAvgCost(oldQty, oldCost, addQty, newCost) {
@@ -1820,26 +1875,45 @@
     function removeGrLine(idx) { grDraft.splice(idx, 1); renderGrDraft(); }
     function clearGrDraft() { grDraft = []; renderGrDraft(); }
 
+    function updateGrLine(idx, field, val) {
+      if (!grDraft[idx]) return;
+      if (field === 'qty') grDraft[idx].qty = Math.max(1, parseInt(val, 10) || 1);
+      if (field === 'unitCost') grDraft[idx].unitCost = Math.max(0, Number(val) || 0);
+      renderGrDraft();
+    }
+
     function renderGrDraft() {
       const tbody = document.getElementById('grDraftBody');
       if (!tbody) return;
       const isAdmin = currentUser && currentUser.role === 'admin';
+      const itemCountEl = document.getElementById('grDraftItemCount');
+      const totalQtyEl = document.getElementById('grDraftTotalQty');
       if (!grDraft.length) {
-        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-6 text-slate-400 text-xs">ยังไม่มีรายการในใบรับสินค้า</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-6 text-slate-400 text-xs">ยังไม่มีรายการในใบรับสินค้า (เพิ่มได้หลายรายการใน 1 เอกสาร)</td></tr>';
         document.getElementById('grDraftTotalAmount').textContent = '฿0.00';
+        if (itemCountEl) itemCountEl.textContent = '0';
+        if (totalQtyEl) totalQtyEl.textContent = '0';
         return;
       }
       let total = 0;
+      let totalQty = 0;
       tbody.innerHTML = grDraft.map((item, idx) => {
         const avgNew = calcWeightedAvgCost(item.oldStock, item.oldCost, item.qty, item.unitCost);
         const lineTotal = item.qty * item.unitCost;
         total += lineTotal;
+        totalQty += Number(item.qty || 0);
         return `
           <tr class="hover:bg-slate-50">
             <td class="px-4 py-2.5 font-semibold text-slate-800">${escapeHtml(item.name)}</td>
             <td class="px-3 py-2.5 text-center text-slate-600">${item.oldStock}</td>
-            <td class="px-3 py-2.5 text-center font-bold text-emerald-600">+${item.qty}</td>
-            <td class="px-3 py-2.5 text-right">฿${fmt(item.unitCost)}</td>
+            <td class="px-3 py-2.5 text-center">
+              <input type="number" min="1" value="${item.qty}" onchange="updateGrLine(${idx}, 'qty', this.value)"
+                class="w-16 px-2 py-1 bg-slate-50 border border-slate-300 rounded-lg text-center font-bold text-emerald-700 text-xs focus:bg-white focus:ring-2 focus:ring-brandBlue" />
+            </td>
+            <td class="px-3 py-2.5 text-right">
+              <input type="number" min="0" step="0.01" value="${item.unitCost}" onchange="updateGrLine(${idx}, 'unitCost', this.value)"
+                class="w-24 px-2 py-1 bg-slate-50 border border-slate-300 rounded-lg text-right font-semibold text-xs focus:bg-white focus:ring-2 focus:ring-brandBlue" />
+            </td>
             <td class="px-3 py-2.5 text-right text-xs ${isAdmin ? '' : 'hidden'}">
               <span class="text-slate-400">฿${fmt(item.oldCost)}</span>
               <i class="fa-solid fa-arrow-right mx-1 text-slate-300"></i>
@@ -1852,6 +1926,8 @@
           </tr>`;
       }).join('');
       document.getElementById('grDraftTotalAmount').textContent = '฿' + fmt(total);
+      if (itemCountEl) itemCountEl.textContent = grDraft.length;
+      if (totalQtyEl) totalQtyEl.textContent = totalQty.toLocaleString();
     }
 
     function submitGoodsReceipt() {
@@ -1927,7 +2003,10 @@
       if (!p) return showToast('กรุณาเลือกสินค้า');
 
       const before = Number(p.stock || 0);
-      const after = type === 'add' ? before + qty : Math.max(0, before - qty);
+      if (type === 'sub' && qty > before) {
+        return showToast(`ไม่สามารถปรับลดได้: "${p.name}" คงเหลือเพียง ${before} ชิ้น (ห้ามลดเกินสต๊อก)`);
+      }
+      const after = type === 'add' ? before + qty : before - qty;
       p.stock = after;
       logMovement(p.id, p.name, type, qty, before, after, reason, note);
 
