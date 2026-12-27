@@ -2490,12 +2490,17 @@
             netAfter += delta;
           } else if (ts >= startTs && ts <= endTs) {
             if (reason.startsWith('รับสินค้า')) grIn += qty;
-            else if (reason.startsWith('นับสต๊อก')) countDiff += delta;
+            else if (reason.startsWith('ยกเลิกใบรับสินค้า')) grIn -= qty;
+            else if (reason.startsWith('นับสต๊อก') || reason.startsWith('ยกเลิกใบนับสต๊อก')) countDiff += delta;
             else if (reason.startsWith('คืนสต๊อก (ยกเลิกบิล')) { /* ไม่นับรวมในปรับเพิ่ม */ }
+            else if (reason.startsWith('ยกเลิกปรับยอด')) {
+              if (m.type === 'sub') adjAdd -= qty;
+              else adjSub -= qty;
+            }
             else if (m.type === 'add') adjAdd += qty;
             else adjSub += qty;
-          } else if (ts < startTs && reason.startsWith('นับสต๊อก')) {
-            // ข้อ 1: ช่องผลต่างนับสต๊อกเป็นผลต่างสะสมของเอกสารนับสต๊อกแต่ละใบ
+          } else if (ts < startTs && (reason.startsWith('นับสต๊อก') || reason.startsWith('ยกเลิกใบนับสต๊อก'))) {
+            // ข้อ 1: ช่องผลต่างนับสต๊อกเป็นผลต่างสะสมของเอกสารนับสต๊อกแต่ละใบ (หักล้างใบที่ยกเลิกแล้ว)
             countDiff += delta;
           }
         });
