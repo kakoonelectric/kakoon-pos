@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ค้าคูณ เครื่องเย็น อิเล็คทริค — Smart POS</title>
+  <title>ค้ำคูณ เครื่องเย็น อิเล็คทริค — Smart POS</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
@@ -92,7 +92,7 @@
         <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-brandBlue to-brandDarkBlue text-brandGold flex items-center justify-center shadow-float mx-auto text-3xl mb-4 ring-4 ring-blue-100">
           <i class="fa-solid fa-snowflake"></i>
         </div>
-        <h1 class="text-xl font-bold text-slate-900 tracking-tight">ค้าคูณ เครื่องเย็น อิเล็คทริค</h1>
+        <h1 class="text-xl font-bold text-slate-900 tracking-tight">ค้ำคูณ เครื่องเย็น อิเล็คทริค</h1>
         <p class="text-xs text-slate-500 mt-1">ระบบขายหน้าร้าน (Smart POS) &amp; คลังสินค้า</p>
       </div>
       <div class="px-6 pb-7 space-y-4">
@@ -135,7 +135,7 @@
           <i class="fa-solid fa-snowflake"></i>
         </div>
         <div class="truncate">
-          <h1 class="text-sm sm:text-base font-bold leading-tight text-slate-900 truncate">ค้าคูณ เครื่องเย็น อิเล็คทริค</h1>
+          <h1 class="text-sm sm:text-base font-bold leading-tight text-slate-900 truncate">ค้ำคูณ เครื่องเย็น อิเล็คทริค</h1>
           <p class="text-[11px] sm:text-xs text-slate-500 truncate flex items-center gap-1.5">
             <span><i class="fa-solid fa-phone text-brandBlue mr-1"></i><span id="headerPhone">096-3205061</span> (<span id="headerOwner">ไอซ์</span>)</span>
             <span class="text-slate-300">•</span>
@@ -148,7 +148,7 @@
         <button onclick="openRoomModal()" class="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200/80 px-2.5 py-1.5 rounded-full text-xs font-medium text-slate-700 transition border border-slate-200">
           <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
           <span id="syncStatusText" class="hidden sm:inline text-[11px]">Offline</span>
-          <span class="bg-brandBlue/10 text-brandDarkBlue px-2 py-0.5 rounded-full font-bold text-[10px] font-mono" id="roomBadge">KAKOON-01</span>
+          <span class="bg-brandBlue/10 text-brandDarkBlue px-2 py-0.5 rounded-full font-bold text-[10px] font-mono" id="roomBadge">KAMKOON-01</span>
         </button>
         <button onclick="handleLogout()" title="ออกจากระบบ" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-red-50 text-slate-500 hover:text-red-600 flex items-center justify-center transition border border-slate-200">
           <i class="fa-solid fa-right-from-bracket text-sm"></i>
@@ -805,7 +805,7 @@
     <div class="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl">
       <div class="bg-[#0e3d78] text-white p-5 text-center">
         <p class="text-[11px] tracking-widest opacity-80 font-semibold">THAI QR PAYMENT • พร้อมเพย์</p>
-        <p class="font-bold text-lg mt-1" id="qrShopTitle">ค้าคูณ เครื่องเย็น อิเล็คทริค</p>
+        <p class="font-bold text-lg mt-1" id="qrShopTitle">ค้ำคูณ เครื่องเย็น อิเล็คทริค</p>
       </div>
       <div class="p-6 flex flex-col items-center">
         <div id="qrcodeContainer" class="p-3 bg-white border-2 border-slate-100 rounded-2xl shadow-soft"></div>
@@ -962,7 +962,7 @@
           *** ยกเลิกแล้ว / VOID ***
         </div>
         <div class="text-center border-b border-dashed border-slate-300 pb-3">
-          <h3 id="recShopName" class="font-bold text-base">ค้าคูณ เครื่องเย็น อิเล็คทริค</h3>
+          <h3 id="recShopName" class="font-bold text-base">ค้ำคูณ เครื่องเย็น อิเล็คทริค</h3>
           <p class="text-xs text-slate-500">โทร <span id="recShopPhone">096-3205061</span></p>
           <p class="text-xs text-slate-500 mt-1">ใบเสร็จรับเงิน / บิลเงินสด</p>
         </div>
@@ -1033,8 +1033,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
   <script>
-    const STORAGE_KEY = 'kakoon_pos_data_v3';
-    const SESSION_KEY = 'kakoon_pos_session_v1';
+    const STORAGE_KEY = 'kamkoon_pos_data_v3';
+    const SESSION_KEY = 'kamkoon_pos_session_v1';
 
     const DEFAULT_FIREBASE = {
       apiKey: "AIzaSyBOMG1_m85gXBsuQ2AI0IKEbra_dAXvU9M",
@@ -1046,11 +1046,11 @@
     };
 
     const DEFAULT_SETTINGS = {
-      shopName: 'ค้าคูณ เครื่องเย็น อิเล็คทริค',
+      shopName: 'ค้ำคูณ เครื่องเย็น อิเล็คทริค',
       ownerName: 'ไอซ์',
       phone: '096-3205061',
       promptPay: '0963205061',
-      roomCode: 'KAKOON-01',
+      roomCode: 'KAMKOON-01',
       firebaseConfig: DEFAULT_FIREBASE
     };
 
@@ -1095,7 +1095,7 @@
 
     // ==================== INIT ====================
     function initApp() {
-      const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('kakoon_pos_data_v2');
+      const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('kamkoon_pos_data_v2');
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
@@ -1220,7 +1220,7 @@
       saveLocal();
       if (firestoreDb && !isRemoteUpdating && isCloudLoaded) {
         setSyncStatus('syncing', 'Syncing...');
-        firestoreDb.collection('kakoon_pos_rooms').doc(state.settings.roomCode).set({
+        firestoreDb.collection('kamkoon_pos_rooms').doc(state.settings.roomCode).set({
           products: state.products,
           goodsReceipts: state.goodsReceipts,
           stockMovements: state.stockMovements,
@@ -1233,7 +1233,7 @@
 
     function saveSaleToCloud(saleRecord) {
       if (firestoreDb && !isRemoteUpdating) {
-        firestoreDb.collection('kakoon_pos_rooms').doc(state.settings.roomCode)
+        firestoreDb.collection('kamkoon_pos_rooms').doc(state.settings.roomCode)
           .collection('sales').doc(String(saleRecord.id))
           .set(saleRecord)
           .catch(() => {});
@@ -1265,7 +1265,7 @@
         if (unsubSales) unsubSales();
         isCloudLoaded = false;
         setSyncStatus('syncing', 'Syncing...');
-        const roomRef = firestoreDb.collection('kakoon_pos_rooms').doc(state.settings.roomCode);
+        const roomRef = firestoreDb.collection('kamkoon_pos_rooms').doc(state.settings.roomCode);
 
         unsubRoom = roomRef.onSnapshot((doc) => {
           if (doc.exists) {
@@ -2178,7 +2178,7 @@
       const headers = ['เลขบิล', 'วันที่', 'ผู้ขาย', 'วิธีชำระ', 'ส่วนลด', 'ยอดขาย', 'ต้นทุน', 'กำไร', 'รายการสินค้า'];
       const rows = activeBills.map(b => [b.id, b.date, b.cashier || '-', b.method, b.discount, b.total, b.cost, b.profit, b.items.map(i => `${i.sku ? '[' + i.sku + '] ' : ''}${i.name} x${i.qty}`).join(' | ')]);
       const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-      downloadBlob(csv, `kakoon-sales-${salesFilterMode}.csv`, 'text/csv;charset=utf-8;');
+      downloadBlob(csv, `kamkoon-sales-${salesFilterMode}.csv`, 'text/csv;charset=utf-8;');
     }
 
     // ==================== SETTINGS & BACKUP ====================
@@ -2205,7 +2205,7 @@
       try { const cfg = JSON.parse(raw); state.settings.firebaseConfig = cfg; saveLocal(); connectFirebase(cfg); showToast('บันทึก Firebase Config แล้ว'); }
       catch (e) { showToast('รูปแบบ JSON ไม่ถูกต้อง'); }
     }
-    function exportBackupJSON() { downloadBlob(JSON.stringify(state, null, 2), `kakoon-pos-backup-${new Date().toISOString().slice(0,10)}.json`, 'application/json'); }
+    function exportBackupJSON() { downloadBlob(JSON.stringify(state, null, 2), `kamkoon-pos-backup-${new Date().toISOString().slice(0,10)}.json`, 'application/json'); }
     function importBackupJSON(event) {
       const file = event.target.files[0]; if (!file) return;
       const reader = new FileReader();
