@@ -620,7 +620,7 @@
               <tbody id="stockCardBody" class="divide-y divide-slate-100"></tbody>
             </table>
           </div>
-          <p class="text-[11px] text-slate-400">หมายเหตุ: ยอดขายที่ถูกยกเลิก (Void Bill) จะไม่ถูกนำมาหักเป็นยอดขายในสต๊อกการ์ด และผลต่างจากการนับสต๊อกจะแสดงเฉพาะรอบที่เลือก</p>
+          <p class="text-[11px] text-slate-400">หมายเหตุ: ยอดขายที่ถูกยกเลิก (Void Bill) จะไม่ถูกนำมาหักเป็นยอดขาย และช่อง "ผลต่างนับสต๊อก" คือผลต่างสะสมของเอกสารนับสต๊อกแต่ละใบจนถึงสิ้นงวดที่เลือก</p>
         </div>
       </div>
     </section>
@@ -1993,7 +1993,10 @@
       if (!grDraft.length) return showToast('กรุณาเพิ่มรายการสินค้าในใบรับก่อน');
       const docNo = document.getElementById('grDocNo').value.trim() || ('GR-' + Date.now().toString().slice(-6));
       const supplier = document.getElementById('grSupplier').value.trim() || '-';
-      const date = document.getElementById('grDate').value || new Date().toISOString().slice(0, 10);
+      const date = document.getElementById('grDate').value || getTodayDateKey();
+      if (isDayClosedByStockCount(date)) {
+        return showToast(`ไม่สามารถลงรับสินค้าได้: วันที่ ${date} นับสต๊อกและปิดสต๊อกไปแล้ว`);
+      }
 
       let totalAmount = 0;
       const recordedItems = grDraft.map(item => {
@@ -2063,6 +2066,10 @@
       const p = state.products.find(x => x.id === id);
       if (!p) return showToast('กรุณาเลือกสินค้า');
 
+      const todayKey = getTodayDateKey();
+      if (isDayClosedByStockCount(todayKey)) {
+        return showToast(`ไม่สามารถปรับยอดสต๊อกได้: วันนี้ (${todayKey}) นับสต๊อกและปิดสต๊อกไปแล้ว`);
+      }
       const before = Number(p.stock || 0);
       if (type === 'sub' && qty > before) {
         return showToast(`ไม่สามารถปรับลดได้: "${p.name}" คงเหลือเพียง ${before} ชิ้น (ห้ามลดเกินสต๊อก)`);
@@ -2096,6 +2103,82 @@
     }
 
     // ==================== STOCK COUNT (DAILY / WEEKLY / MONTHLY) ====================
+    function getTodayDateKey() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function getDateKeyFromObj(obj) {
+      if (obj && obj.dateKey) return obj.dateKey;
+      const ts = getEventTs(obj);
+      if (!ts) return '';
+      const d = new Date(ts);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function isLastDayOfMonth(dateObj) {
+      const tomorrow = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate() + 1);
+      return tomorrow.getDate() === 1;
+    }
+
+    function getStockCountForDate(dateKey) {
+      return state.stockCounts.find(sc => getDateKeyFromObj(sc) === dateKey) || null;
+    }
+
+    function isDayClosedByStockCount(dateKey) {
+      return !!getStockCountForDate(dateKey);
+    }
+
+    function getDaysDiffFromDateKey(dateKeyA, dateKeyB) {
+      const [ya, ma, da] = dateKeyA.split('-').map(Number);
+      const [yb, mb, db] = dateKeyB.split('-').map(Number);
+      const a = new Date(ya, ma - 1, da).getTime();
+      const b = new Date(yb, mb - 1, db).getTime();
+      return Math.round((a - b) / 86400000);
+    }
+
+    function getStockCountLockReason(period) {
+      const now = new Date();
+      const todayKey = getTodayDateKey();
+      const isLastDay = isLastDayOfMonth(now);
+
+      // หมายเหตุ: แต่ละวันมีเอกสารนับสต๊อกได้แค่ 1 ใบเท่านั้น
+      const existingToday = getStockCountForDate(todayKey);
+      if (existingToday) {
+        return `วันนี้ (${todayKey}) มีเอกสารนับสต๊อกแล้ว (${existingToday.period}) ไม่สามารถนับซ้ำได้ (จำกัด 1 ใบต่อวัน)`;
+      }
+
+      // ข้อ 5: นับสต๊อกรายเดือนต้องนับวันสุดท้ายของสิ้นเดือนเท่านั้น
+      if (period === 'รายเดือน') {
+        if (!isLastDay) {
+          return 'นับสต๊อกรายเดือนสามารถทำได้เฉพาะ "วันสุดท้ายของสิ้นเดือน" เท่านั้น';
+        }
+        return null;
+      }
+
+      // ข้อ 3: วันสุดท้ายของสิ้นเดือน ห้ามนับรายวันและรายสัปดาห์ (ต้องนับรายเดือนเท่านั้น)
+      if (isLastDay) {
+        return 'วันนี้เป็นวันสุดท้ายของสิ้นเดือน สามารถนับได้เฉพาะ "รายเดือน" เท่านั้น (ไม่สามารถนับรายวันหรือรายสัปดาห์ได้)';
+      }
+
+      // ข้อ 4: นับสต๊อกรายสัปดาห์ ถ้านับไปแล้วต้องรออีก 7 วันถึงจะนับได้
+      if (period === 'รายสัปดาห์') {
+        const lastWeekly = state.stockCounts
+          .filter(sc => sc.period === 'รายสัปดาห์')
+          .map(sc => ({ sc, dk: getDateKeyFromObj(sc) }))
+          .filter(x => x.dk)
+          .sort((a, b) => (a.dk < b.dk ? 1 : -1))[0];
+        if (lastWeekly) {
+          const daysPassed = getDaysDiffFromDateKey(todayKey, lastWeekly.dk);
+          if (daysPassed >= 0 && daysPassed < 7) {
+            return `เพิ่งนับสต๊อกรายสัปดาห์ไปเมื่อวันที่ ${lastWeekly.dk} (ผ่านไป ${daysPassed} วัน) ต้องรออีก ${7 - daysPassed} วันถึงจะนับรายสัปดาห์ได้อีกครั้ง`;
+          }
+        }
+      }
+
+      return null;
+    }
+
     function renderStockCountTable() {
       const tbody = document.getElementById('stockCountBody');
       if (!tbody) return;
@@ -2128,6 +2211,11 @@
 
     function applyStockCount() {
       const period = document.getElementById('scPeriodSelect').value;
+      const lockMsg = getStockCountLockReason(period);
+      if (lockMsg) return showToast(lockMsg);
+
+      const nowTs = Date.now();
+      const todayKey = getTodayDateKey();
       const diffs = [];
       state.products.forEach(p => {
         if (stockCountDraft[p.id] === undefined) return;
@@ -2142,7 +2230,9 @@
       });
 
       state.stockCounts.unshift({
-        date: new Date().toLocaleString('th-TH'),
+        timestamp: nowTs,
+        dateKey: todayKey,
+        date: new Date(nowTs).toLocaleString('th-TH'),
         period, adjustedCount: diffs.length,
         summary: diffs.length ? diffs.join(', ') : 'ยอดตรงทั้งหมด',
         user: currentUser ? currentUser.displayName : '-'
@@ -2260,6 +2350,9 @@
             else if (reason.startsWith('คืนสต๊อก (ยกเลิกบิล')) { /* ไม่นับรวมในปรับเพิ่ม */ }
             else if (m.type === 'add') adjAdd += qty;
             else adjSub += qty;
+          } else if (ts < startTs && reason.startsWith('นับสต๊อก')) {
+            // ข้อ 1: ช่องผลต่างนับสต๊อกเป็นผลต่างสะสมของเอกสารนับสต๊อกแต่ละใบ
+            countDiff += delta;
           }
         });
 
