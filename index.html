@@ -292,6 +292,9 @@
         <button onclick="switchInvSubTab('count')" id="subtab-count" class="subtab-btn px-4 py-2 text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-1.5">
           <i class="fa-solid fa-clipboard-check"></i> นับสต๊อก
         </button>
+        <button onclick="switchInvSubTab('card')" id="subtab-card" class="subtab-btn px-4 py-2 text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-1.5">
+          <i class="fa-solid fa-table-list"></i> สต๊อกการ์ด
+        </button>
       </div>
 
       <!-- SUB-TAB 1: PRODUCTS LIST -->
@@ -563,6 +566,61 @@
               <tbody id="stockCountHistoryBody" class="divide-y divide-slate-100"></tbody>
             </table>
           </div>
+        </div>
+      </div>
+      <!-- SUB-TAB 5: STOCK CARD (DAILY / MONTHLY SUMMARY) -->
+      <div id="inv-sub-card" class="inv-sub-section hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                <i class="fa-solid fa-table-list text-brandBlue"></i> สต๊อกการ์ด (Stock Card)
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">สรุปความเคลื่อนไหวแยกตามสินค้า: ตั้งต้น + รับเข้า + ปรับเพิ่ม - ปรับลด - ขาย = คงเหลือระบบ เทียบกับผลต่างการนับสต๊อก</p>
+            </div>
+            <button onclick="exportStockCardCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition">
+              <i class="fa-solid fa-file-csv"></i> ส่งออก CSV
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 gap-1">
+              <button onclick="setStockCardMode('day')" id="scard-mode-day" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-brandBlue text-white transition">รายวัน</button>
+              <button onclick="setStockCardMode('month')" id="scard-mode-month" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-white transition">รายเดือน</button>
+            </div>
+            <input id="scardDateInput" type="date" onchange="renderStockCard()" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:ring-2 focus:ring-brandBlue focus:outline-none" />
+            <input id="scardMonthInput" type="month" onchange="renderStockCard()" class="hidden px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:ring-2 focus:ring-brandBlue focus:outline-none" />
+            <div class="relative flex-1 min-w-[180px]">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input id="scardSearchInput" type="text" placeholder="ค้นหาชื่อสินค้า, SKU หรือบาร์โค้ด..." oninput="renderStockCard()"
+                class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brandBlue" />
+            </div>
+          </div>
+
+          <div class="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
+            <i class="fa-solid fa-calendar-day text-brandRed"></i> ช่วงเวลาที่แสดง:
+            <span id="scardPeriodLabel" class="text-brandBlue bg-blue-50 px-2.5 py-0.5 rounded-full font-bold">-</span>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+            <table class="w-full text-xs sm:text-sm text-left">
+              <thead class="bg-slate-50 text-slate-600 text-[11px] uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-3.5 py-3">สินค้า / SKU</th>
+                  <th class="px-2.5 py-3 text-center">ตั้งต้น</th>
+                  <th class="px-2.5 py-3 text-center text-emerald-700">รับเข้า (GR)</th>
+                  <th class="px-2.5 py-3 text-center text-blue-700">ปรับเพิ่ม</th>
+                  <th class="px-2.5 py-3 text-center text-amber-700">ปรับลด</th>
+                  <th class="px-2.5 py-3 text-center text-red-600">ขาย</th>
+                  <th class="px-2.5 py-3 text-center font-bold bg-slate-100">คงเหลือระบบ</th>
+                  <th class="px-2.5 py-3 text-center">ผลต่างนับสต๊อก</th>
+                  <th class="px-3.5 py-3 text-center font-bold bg-blue-50 text-brandBlue">คงเหลือจริง</th>
+                </tr>
+              </thead>
+              <tbody id="stockCardBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+          <p class="text-[11px] text-slate-400">หมายเหตุ: ยอดขายที่ถูกยกเลิก (Void Bill) จะไม่ถูกนำมาหักเป็นยอดขายในสต๊อกการ์ด และผลต่างจากการนับสต๊อกจะแสดงเฉพาะรอบที่เลือก</p>
         </div>
       </div>
     </section>
@@ -1402,6 +1460,7 @@
       renderStockMovements();
       renderStockCountTable();
       renderStockCountHistory();
+      renderStockCard();
     }
 
     function applySettingsUI() {
@@ -1986,8 +2045,10 @@
 
     // ==================== STOCK ADJUSTMENT & MOVEMENT LOG ====================
     function logMovement(productId, name, type, qty, before, after, reason, note) {
+      const now = Date.now();
       state.stockMovements.unshift({
-        date: new Date().toLocaleString('th-TH'),
+        timestamp: now,
+        date: new Date(now).toLocaleString('th-TH'),
         productId, name, type, qty, before, after, reason, note,
         user: currentUser ? currentUser.displayName : '-'
       });
@@ -2107,6 +2168,173 @@
           <td class="px-3 py-2.5 text-xs text-slate-600">${escapeHtml(sc.summary)}</td>
           <td class="px-3 py-2.5 text-xs text-slate-500">${escapeHtml(sc.user || '-')}</td>
         </tr>`).join('');
+    }
+
+    // ==================== STOCK CARD (DAILY / MONTHLY) ====================
+    let stockCardMode = 'day';
+
+    function initStockCardInputs() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const dEl = document.getElementById('scardDateInput');
+      const mEl = document.getElementById('scardMonthInput');
+      if (dEl && !dEl.value) dEl.value = `${yyyy}-${mm}-${dd}`;
+      if (mEl && !mEl.value) mEl.value = `${yyyy}-${mm}`;
+    }
+
+    function setStockCardMode(mode) {
+      stockCardMode = mode;
+      initStockCardInputs();
+      const dayBtn = document.getElementById('scard-mode-day');
+      const monthBtn = document.getElementById('scard-mode-month');
+      if (dayBtn && monthBtn) {
+        dayBtn.className = mode === 'day'
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-brandBlue text-white transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-white transition';
+        monthBtn.className = mode === 'month'
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-brandBlue text-white transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-white transition';
+      }
+      document.getElementById('scardDateInput').classList.toggle('hidden', mode !== 'day');
+      document.getElementById('scardMonthInput').classList.toggle('hidden', mode !== 'month');
+      renderStockCard();
+    }
+
+    function getStockCardRange() {
+      initStockCardInputs();
+      const dVal = document.getElementById('scardDateInput').value;
+      const mVal = document.getElementById('scardMonthInput').value;
+      let startTs = 0, endTs = 0, label = '';
+      if (stockCardMode === 'day' && dVal) {
+        const [y, m, d] = dVal.split('-').map(Number);
+        startTs = new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+        endTs = new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
+        label = `รายวัน (${String(d).padStart(2,'0')}/${String(m).padStart(2,'0')}/${y + 543})`;
+      } else if (mVal) {
+        const [y, m] = mVal.split('-').map(Number);
+        startTs = new Date(y, m - 1, 1, 0, 0, 0, 0).getTime();
+        endTs = new Date(y, m, 0, 23, 59, 59, 999).getTime();
+        label = `รายเดือน (${String(m).padStart(2,'0')}/${y + 543})`;
+      }
+      return { startTs, endTs, label };
+    }
+
+    function getEventTs(obj) {
+      if (obj.timestamp) return Number(obj.timestamp);
+      const s = String(obj.date || '');
+      const m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (m) {
+        let yr = parseInt(m[3], 10); if (yr > 2400) yr -= 543;
+        return new Date(yr, parseInt(m[2], 10) - 1, parseInt(m[1], 10), 12, 0, 0).getTime();
+      }
+      const d = new Date(s);
+      return isNaN(d.getTime()) ? 0 : d.getTime();
+    }
+
+    function computeStockCardRows() {
+      const { startTs, endTs, label } = getStockCardRange();
+      const q = (document.getElementById('scardSearchInput')?.value || '').trim().toLowerCase();
+      const products = state.products.filter(p => !q || p.name.toLowerCase().includes(q) || (p.sku || '').toLowerCase().includes(q) || (p.barcode || '').toLowerCase().includes(q));
+
+      const rows = products.map(p => {
+        const pid = p.id;
+        let grIn = 0, adjAdd = 0, adjSub = 0, countDiff = 0;
+        let soldIn = 0, soldAfter = 0;
+        let netAfter = 0;
+
+        // 1. คำนวณจาก Stock Movements
+        state.stockMovements.forEach(m => {
+          if (m.productId !== pid) return;
+          const ts = getEventTs(m);
+          const qty = Number(m.qty || 0);
+          const delta = m.type === 'add' ? qty : -qty;
+          const reason = String(m.reason || '');
+
+          if (ts > endTs) {
+            netAfter += delta;
+          } else if (ts >= startTs && ts <= endTs) {
+            if (reason.startsWith('รับสินค้า')) grIn += qty;
+            else if (reason.startsWith('นับสต๊อก')) countDiff += delta;
+            else if (reason.startsWith('คืนสต๊อก (ยกเลิกบิล')) { /* ไม่นับรวมในปรับเพิ่ม */ }
+            else if (m.type === 'add') adjAdd += qty;
+            else adjSub += qty;
+          }
+        });
+
+        // 2. คำนวณจากบิลขาย (เฉพาะบิลที่ยังไม่ถูกยกเลิก)
+        state.sales.forEach(b => {
+          if (b.status === 'voided') return;
+          const ts = getEventTs(b);
+          (b.items || []).forEach(item => {
+            if (item.isQuick || item.id !== pid) return;
+            const qty = Number(item.qty || 0);
+            if (ts > endTs) soldAfter += qty;
+            else if (ts >= startTs && ts <= endTs) soldIn += qty;
+          });
+        });
+
+        const currentStock = Number(p.stock || 0);
+        // คงเหลือจริง ณ สิ้นงวดที่เลือก = สต๊อกปัจจุบัน - ความเปลี่ยนแปลงทั้งหมดที่เกิดหลังสิ้นงวด
+        const closingActual = currentStock - netAfter + soldAfter;
+        // คงเหลือจากระบบก่อนปรับผลต่างนับสต๊อกในงวด
+        const closingSystem = closingActual - countDiff;
+        // ตั้งต้น = คงเหลือระบบ - รับเข้า - ปรับเพิ่ม + ปรับลด + ขาย
+        const opening = closingSystem - grIn - adjAdd + adjSub + soldIn;
+
+        return {
+          id: p.id, sku: p.sku || '', name: p.name,
+          opening, grIn, adjAdd, adjSub, soldIn,
+          closingSystem, countDiff, closingActual
+        };
+      });
+
+      return { rows, label };
+    }
+
+    function renderStockCard() {
+      const tbody = document.getElementById('stockCardBody');
+      if (!tbody) return;
+      const { rows, label } = computeStockCardRows();
+      const labelEl = document.getElementById('scardPeriodLabel');
+      if (labelEl) labelEl.textContent = label || '-';
+
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="text-center py-8 text-slate-400 text-xs">ไม่พบรายการสินค้า</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        const diffBadge = r.countDiff === 0
+          ? '<span class="text-slate-400">0</span>'
+          : r.countDiff > 0
+            ? `<span class="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[11px]">+${r.countDiff}</span>`
+            : `<span class="px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 font-bold text-[11px]">${r.countDiff}</span>`;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3.5 py-2.5">
+              <div class="font-semibold text-slate-800">${escapeHtml(r.name)}</div>
+              ${r.sku ? `<div class="text-[10px] font-mono text-brandBlue">${escapeHtml(r.sku)}</div>` : ''}
+            </td>
+            <td class="px-2.5 py-2.5 text-center font-medium text-slate-700">${r.opening}</td>
+            <td class="px-2.5 py-2.5 text-center font-semibold ${r.grIn > 0 ? 'text-emerald-600' : 'text-slate-400'}">${r.grIn > 0 ? '+' + r.grIn : '0'}</td>
+            <td class="px-2.5 py-2.5 text-center font-semibold ${r.adjAdd > 0 ? 'text-blue-600' : 'text-slate-400'}">${r.adjAdd > 0 ? '+' + r.adjAdd : '0'}</td>
+            <td class="px-2.5 py-2.5 text-center font-semibold ${r.adjSub > 0 ? 'text-amber-600' : 'text-slate-400'}">${r.adjSub > 0 ? '-' + r.adjSub : '0'}</td>
+            <td class="px-2.5 py-2.5 text-center font-semibold ${r.soldIn > 0 ? 'text-red-600' : 'text-slate-400'}">${r.soldIn > 0 ? '-' + r.soldIn : '0'}</td>
+            <td class="px-2.5 py-2.5 text-center font-bold bg-slate-50 text-slate-800">${r.closingSystem}</td>
+            <td class="px-2.5 py-2.5 text-center">${diffBadge}</td>
+            <td class="px-3.5 py-2.5 text-center font-bold bg-blue-50/60 text-brandBlue">${r.closingActual}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    function exportStockCardCSV() {
+      const { rows, label } = computeStockCardRows();
+      const headers = ['SKU', 'ชื่อสินค้า', 'ตั้งต้น', 'รับเข้า (GR)', 'ปรับเพิ่ม', 'ปรับลด', 'ขาย', 'คงเหลือจากระบบ', 'ผลต่างนับสต๊อก', 'คงเหลือจริง'];
+      const csvRows = rows.map(r => [r.sku, r.name, r.opening, r.grIn, r.adjAdd, r.adjSub, r.soldIn, r.closingSystem, r.countDiff, r.closingActual]);
+      const csv = '\uFEFF' + [headers, ...csvRows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      downloadBlob(csv, `kamkoon-stock-card-${stockCardMode}.csv`, 'text/csv;charset=utf-8;');
     }
 
     // ==================== SALES ====================
