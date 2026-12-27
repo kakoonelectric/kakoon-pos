@@ -432,6 +432,7 @@
                   <th class="px-3 py-3">รายการสินค้า</th>
                   <th class="px-3 py-3 text-right">มูลค่ารวม</th>
                   <th class="px-3 py-3">ผู้บันทึก</th>
+                  <th class="px-3 py-3 text-right">จัดการ</th>
                 </tr>
               </thead>
               <tbody id="grHistoryBody" class="divide-y divide-slate-100"></tbody>
@@ -496,6 +497,7 @@
                   <th class="px-3 py-3 text-center">ก่อน &rarr; หลัง</th>
                   <th class="px-3 py-3">สาเหตุ / หมายเหตุ</th>
                   <th class="px-3 py-3">ผู้ดำเนินการ</th>
+                  <th class="px-3 py-3 text-right">จัดการ</th>
                 </tr>
               </thead>
               <tbody id="stockMovementBody" class="divide-y divide-slate-100"></tbody>
@@ -561,6 +563,7 @@
                   <th class="px-3 py-3 text-center">รายการที่ปรับ</th>
                   <th class="px-3 py-3">รายละเอียดผลต่าง</th>
                   <th class="px-3 py-3">ผู้นับ</th>
+                  <th class="px-3 py-3 text-right">จัดการ</th>
                 </tr>
               </thead>
               <tbody id="stockCountHistoryBody" class="divide-y divide-slate-100"></tbody>
@@ -2012,10 +2015,13 @@
         }
         const lineTotal = item.qty * item.unitCost;
         totalAmount += lineTotal;
-        return { name: item.name, qty: item.qty, unitCost: item.unitCost, newAvgCost: newAvg };
+        return { id: item.id, name: item.name, qty: item.qty, unitCost: item.unitCost, newAvgCost: newAvg };
       });
 
       state.goodsReceipts.unshift({
+        id: docNo + '_' + Date.now(),
+        timestamp: Date.now(),
+        dateKey: date,
         docNo, supplier, date, totalAmount,
         items: recordedItems,
         createdBy: currentUser ? currentUser.displayName : '-'
@@ -2033,17 +2039,66 @@
       const tbody = document.getElementById('grHistoryBody');
       if (!tbody) return;
       if (!state.goodsReceipts.length) {
-        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-6 text-slate-400 text-xs">ยังไม่มีประวัติใบรับสินค้า</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">ยังไม่มีประวัติใบรับสินค้า</td></tr>';
         return;
       }
-      tbody.innerHTML = state.goodsReceipts.map(gr => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-4 py-3"><div class="font-bold text-slate-800 font-mono text-xs">${escapeHtml(gr.docNo)}</div><div class="text-[11px] text-slate-400">${escapeHtml(gr.date)}</div></td>
-          <td class="px-3 py-3 text-xs">${escapeHtml(gr.supplier)}</td>
-          <td class="px-3 py-3 text-xs text-slate-600">${gr.items.map(i => `${escapeHtml(i.name)} (+${i.qty} @฿${fmt(i.unitCost)})`).join(', ')}</td>
-          <td class="px-3 py-3 text-right font-bold text-brandBlue">฿${fmt(gr.totalAmount)}</td>
+      const isAdmin = currentUser && currentUser.role === 'admin';
+      tbody.innerHTML = state.goodsReceipts.map((gr, idx) => {
+        const isVoid = gr.status === 'voided';
+        return `
+        <tr class="hover:bg-slate-50 ${isVoid ? 'bg-slate-50/70 opacity-65' : ''}">
+          <td class="px-4 py-3">
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold font-mono text-xs ${isVoid ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(gr.docNo)}</span>
+              ${isVoid ? '<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-600 text-[10px] font-bold">ยกเลิกแล้ว</span>' : ''}
+            </div>
+            <div class="text-[11px] text-slate-400">${escapeHtml(gr.date)}</div>
+            ${isVoid && gr.voidedBy ? `<div class="text-[10px] text-red-500">ยกเลิกโดย ${escapeHtml(gr.voidedBy)}</div>` : ''}
+          </td>
+          <td class="px-3 py-3 text-xs ${isVoid ? 'line-through text-slate-400' : ''}">${escapeHtml(gr.supplier)}</td>
+          <td class="px-3 py-3 text-xs ${isVoid ? 'line-through text-slate-400' : 'text-slate-600'}">${gr.items.map(i => `${escapeHtml(i.name)} (+${i.qty} @฿${fmt(i.unitCost)})`).join(', ')}</td>
+          <td class="px-3 py-3 text-right font-bold ${isVoid ? 'line-through text-slate-400' : 'text-brandBlue'}">฿${fmt(gr.totalAmount)}</td>
           <td class="px-3 py-3 text-xs text-slate-500">${escapeHtml(gr.createdBy || '-')}</td>
-        </tr>`).join('');
+          <td class="px-3 py-3 text-right whitespace-nowrap">
+            ${(isAdmin && !isVoid) ? `<button onclick="voidGoodsReceipt(${idx})" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold"><i class="fa-solid fa-ban mr-1"></i>ยกเลิก</button>` : ''}
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function voidGoodsReceipt(idx) {
+      const gr = state.goodsReceipts[idx];
+      if (!gr || gr.status === 'voided') return;
+      const dateKey = gr.dateKey || gr.date || getDateKeyFromObj(gr);
+      if (isDayClosedByStockCount(dateKey)) {
+        return showToast(`ไม่สามารถยกเลิกใบรับสินค้าได้: วันที่ ${dateKey} มีใบนับสต๊อกอยู่`);
+      }
+      if (!confirm(`ต้องการยกเลิกใบรับสินค้า "${gr.docNo}" ใช่หรือไม่?\nระบบจะหักสต๊อกที่รับเข้าออกคืนให้อัตโนมัติ`)) return;
+
+      // ตรวจสอบก่อนว่าหักสต๊อกแล้วจะติดลบหรือไม่
+      for (const item of (gr.items || [])) {
+        const p = state.products.find(x => (item.id && x.id === item.id) || x.name === item.name);
+        if (p && Number(p.stock || 0) < Number(item.qty || 0)) {
+          return showToast(`ไม่สามารถยกเลิกได้: "${p.name}" คงเหลือ ${p.stock} ชิ้น น้อยกว่าจำนวนรับเข้า (${item.qty} ชิ้น)`);
+        }
+      }
+
+      gr.status = 'voided';
+      gr.voidedBy = currentUser ? currentUser.displayName : 'Admin';
+      gr.voidedAt = new Date().toLocaleString('th-TH');
+
+      (gr.items || []).forEach(item => {
+        const p = state.products.find(x => (item.id && x.id === item.id) || x.name === item.name);
+        if (p) {
+          const before = Number(p.stock || 0);
+          p.stock = before - Number(item.qty || 0);
+          logMovement(p.id, p.name, 'sub', Number(item.qty || 0), before, p.stock, `ยกเลิกใบรับสินค้า (${gr.docNo})`, '');
+        }
+      });
+
+      saveStateAndSync();
+      renderAll();
+      showToast(`ยกเลิกใบรับสินค้า ${gr.docNo} เรียบร้อย`);
     }
 
     // ==================== STOCK ADJUSTMENT & MOVEMENT LOG ====================
@@ -2088,18 +2143,57 @@
       const tbody = document.getElementById('stockMovementBody');
       if (!tbody) return;
       if (!state.stockMovements.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">ยังไม่มีประวัติการเคลื่อนไหวสต๊อก</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-6 text-slate-400 text-xs">ยังไม่มีประวัติการเคลื่อนไหวสต๊อก</td></tr>';
         return;
       }
-      tbody.innerHTML = state.stockMovements.map(m => `
-        <tr class="hover:bg-slate-50">
+      const isAdmin = currentUser && currentUser.role === 'admin';
+      tbody.innerHTML = state.stockMovements.map((m, idx) => {
+        const isVoid = m.status === 'voided';
+        const reasonStr = String(m.reason || '');
+        const isManualAdj = !reasonStr.startsWith('รับสินค้า') && !reasonStr.startsWith('นับสต๊อก') && !reasonStr.startsWith('คืนสต๊อก') && !reasonStr.startsWith('ยกเลิก');
+        return `
+        <tr class="hover:bg-slate-50 ${isVoid ? 'bg-slate-50/70 opacity-65' : ''}">
           <td class="px-4 py-2.5 text-[11px] text-slate-500">${escapeHtml(m.date)}</td>
-          <td class="px-3 py-2.5 font-semibold text-slate-800 text-xs">${escapeHtml(m.name)}</td>
-          <td class="px-3 py-2.5 text-center font-bold text-xs ${m.type === 'add' ? 'text-emerald-600' : 'text-red-600'}">${m.type === 'add' ? '+' : '-'}${m.qty}</td>
+          <td class="px-3 py-2.5 font-semibold text-xs ${isVoid ? 'line-through text-slate-400' : 'text-slate-800'}">
+            ${escapeHtml(m.name)}
+            ${isVoid ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-red-100 text-red-600 text-[10px] font-bold">ยกเลิกแล้ว</span>' : ''}
+          </td>
+          <td class="px-3 py-2.5 text-center font-bold text-xs ${isVoid ? 'line-through text-slate-400' : (m.type === 'add' ? 'text-emerald-600' : 'text-red-600')}">${m.type === 'add' ? '+' : '-'}${m.qty}</td>
           <td class="px-3 py-2.5 text-center text-xs text-slate-600">${m.before} &rarr; <b>${m.after}</b></td>
-          <td class="px-3 py-2.5 text-xs"><span class="font-medium">${escapeHtml(m.reason)}</span>${m.note ? ` <span class="text-slate-400">(${escapeHtml(m.note)})</span>` : ''}</td>
+          <td class="px-3 py-2.5 text-xs ${isVoid ? 'line-through text-slate-400' : ''}"><span class="font-medium">${escapeHtml(m.reason)}</span>${m.note ? ` <span class="text-slate-400">(${escapeHtml(m.note)})</span>` : ''}</td>
           <td class="px-3 py-2.5 text-xs text-slate-500">${escapeHtml(m.user || '-')}</td>
-        </tr>`).join('');
+          <td class="px-3 py-2.5 text-right whitespace-nowrap">
+            ${(isAdmin && !isVoid && isManualAdj) ? `<button onclick="voidStockAdjustment(${idx})" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold"><i class="fa-solid fa-ban mr-1"></i>ยกเลิก</button>` : ''}
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function voidStockAdjustment(idx) {
+      const m = state.stockMovements[idx];
+      if (!m || m.status === 'voided') return;
+      const dateKey = getDateKeyFromObj(m);
+      if (isDayClosedByStockCount(dateKey)) {
+        return showToast(`ไม่สามารถยกเลิกใบปรับยอดได้: วันที่ ${dateKey} มีใบนับสต๊อกอยู่`);
+      }
+      if (!confirm(`ต้องการยกเลิกรายการปรับสต๊อก "${m.name}" (${m.type === 'add' ? '+' : '-'}${m.qty}) ใช่หรือไม่?`)) return;
+
+      const p = state.products.find(x => x.id === m.productId);
+      if (p) {
+        const before = Number(p.stock || 0);
+        if (m.type === 'add' && before < Number(m.qty || 0)) {
+          return showToast(`ไม่สามารถยกเลิกได้: "${p.name}" คงเหลือ ${before} ชิ้น น้อยกว่ายอดที่ปรับเพิ่ม (${m.qty} ชิ้น)`);
+        }
+        p.stock = m.type === 'add' ? before - Number(m.qty || 0) : before + Number(m.qty || 0);
+        logMovement(p.id, p.name, m.type === 'add' ? 'sub' : 'add', Number(m.qty || 0), before, p.stock, `ยกเลิกปรับยอด (${m.reason})`, '');
+      }
+
+      m.status = 'voided';
+      m.voidedBy = currentUser ? currentUser.displayName : 'Admin';
+      m.voidedAt = new Date().toLocaleString('th-TH');
+      saveStateAndSync();
+      renderAll();
+      showToast(`ยกเลิกรายการปรับยอด "${m.name}" เรียบร้อย`);
     }
 
     // ==================== STOCK COUNT (DAILY / WEEKLY / MONTHLY) ====================
@@ -2122,7 +2216,7 @@
     }
 
     function getStockCountForDate(dateKey) {
-      return state.stockCounts.find(sc => getDateKeyFromObj(sc) === dateKey) || null;
+      return state.stockCounts.find(sc => sc.status !== 'voided' && getDateKeyFromObj(sc) === dateKey) || null;
     }
 
     function isDayClosedByStockCount(dateKey) {
@@ -2164,7 +2258,7 @@
       // ข้อ 4: นับสต๊อกรายสัปดาห์ ถ้านับไปแล้วต้องรออีก 7 วันถึงจะนับได้
       if (period === 'รายสัปดาห์') {
         const lastWeekly = state.stockCounts
-          .filter(sc => sc.period === 'รายสัปดาห์')
+          .filter(sc => sc.status !== 'voided' && sc.period === 'รายสัปดาห์')
           .map(sc => ({ sc, dk: getDateKeyFromObj(sc) }))
           .filter(x => x.dk)
           .sort((a, b) => (a.dk < b.dk ? 1 : -1))[0];
@@ -2217,6 +2311,7 @@
       const nowTs = Date.now();
       const todayKey = getTodayDateKey();
       const diffs = [];
+      const changes = [];
       state.products.forEach(p => {
         if (stockCountDraft[p.id] === undefined) return;
         const actual = Math.max(0, parseInt(stockCountDraft[p.id], 10) || 0);
@@ -2226,6 +2321,7 @@
           p.stock = actual;
           logMovement(p.id, p.name, diff > 0 ? 'add' : 'sub', Math.abs(diff), before, actual, `นับสต๊อก (${period})`, '');
           diffs.push(`${p.name}: ${diff > 0 ? '+' : ''}${diff}`);
+          changes.push({ id: p.id, name: p.name, diff });
         }
       });
 
@@ -2234,6 +2330,7 @@
         dateKey: todayKey,
         date: new Date(nowTs).toLocaleString('th-TH'),
         period, adjustedCount: diffs.length,
+        changes,
         summary: diffs.length ? diffs.join(', ') : 'ยอดตรงทั้งหมด',
         user: currentUser ? currentUser.displayName : '-'
       });
@@ -2247,17 +2344,50 @@
       const tbody = document.getElementById('stockCountHistoryBody');
       if (!tbody) return;
       if (!state.stockCounts.length) {
-        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-6 text-slate-400 text-xs">ยังไม่มีประวัติการนับสต๊อก</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">ยังไม่มีประวัติการนับสต๊อก</td></tr>';
         return;
       }
-      tbody.innerHTML = state.stockCounts.map(sc => `
-        <tr class="hover:bg-slate-50">
+      const isAdmin = currentUser && currentUser.role === 'admin';
+      tbody.innerHTML = state.stockCounts.map((sc, idx) => {
+        const isVoid = sc.status === 'voided';
+        return `
+        <tr class="hover:bg-slate-50 ${isVoid ? 'bg-slate-50/70 opacity-65' : ''}">
           <td class="px-4 py-2.5 text-[11px] text-slate-500">${escapeHtml(sc.date)}</td>
-          <td class="px-3 py-2.5 text-xs font-semibold text-brandBlue">${escapeHtml(sc.period)}</td>
+          <td class="px-3 py-2.5 text-xs font-semibold ${isVoid ? 'line-through text-slate-400' : 'text-brandBlue'}">
+            ${escapeHtml(sc.period)}
+            ${isVoid ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-red-100 text-red-600 text-[10px] font-bold">ยกเลิกแล้ว</span>' : ''}
+          </td>
           <td class="px-3 py-2.5 text-center font-bold text-xs">${sc.adjustedCount}</td>
-          <td class="px-3 py-2.5 text-xs text-slate-600">${escapeHtml(sc.summary)}</td>
+          <td class="px-3 py-2.5 text-xs ${isVoid ? 'line-through text-slate-400' : 'text-slate-600'}">${escapeHtml(sc.summary)}</td>
           <td class="px-3 py-2.5 text-xs text-slate-500">${escapeHtml(sc.user || '-')}</td>
-        </tr>`).join('');
+          <td class="px-3 py-2.5 text-right whitespace-nowrap">
+            ${(isAdmin && !isVoid) ? `<button onclick="voidStockCount(${idx})" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold"><i class="fa-solid fa-ban mr-1"></i>ยกเลิก</button>` : ''}
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function voidStockCount(idx) {
+      const sc = state.stockCounts[idx];
+      if (!sc || sc.status === 'voided') return;
+      if (!confirm(`ต้องการยกเลิกใบนับสต๊อก (${sc.period}) วันที่ ${sc.date} ใช่หรือไม่?\nระบบจะคืนค่าสต๊อกกลับก่อนนับ และเปิดให้แก้ไขรายการรับ/ปรับสต๊อกของวันนั้นได้อีกครั้ง`)) return;
+
+      (sc.changes || []).forEach(ch => {
+        const p = state.products.find(x => x.id === ch.id);
+        if (p) {
+          const before = Number(p.stock || 0);
+          const rev = -Number(ch.diff || 0);
+          p.stock = Math.max(0, before + rev);
+          logMovement(p.id, p.name, rev >= 0 ? 'add' : 'sub', Math.abs(rev), before, p.stock, `ยกเลิกใบนับสต๊อก (${sc.period})`, '');
+        }
+      });
+
+      sc.status = 'voided';
+      sc.voidedBy = currentUser ? currentUser.displayName : 'Admin';
+      sc.voidedAt = new Date().toLocaleString('th-TH');
+      saveStateAndSync();
+      renderAll();
+      showToast(`ยกเลิกใบนับสต๊อก (${sc.period}) เรียบร้อย`);
     }
 
     // ==================== STOCK CARD (DAILY / MONTHLY) ====================
