@@ -1097,6 +1097,17 @@
     </div>
   </div>
 
+  <div id="docDetailModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[75] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
+      <div id="docDetailHeader" class="bg-gradient-to-r from-brandBlue to-brandDarkBlue text-white px-5 py-4 flex items-center justify-between">
+        <span id="docDetailTitle" class="font-bold text-sm"><i class="fa-solid fa-file-lines mr-1.5"></i>รายละเอียดเอกสาร</span>
+        <button onclick="closeModal('docDetailModal')" class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="docDetailBody" class="p-5 space-y-3 text-sm max-h-[70vh] overflow-y-auto"></div>
+      <div id="docDetailFooter" class="p-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2"></div>
+    </div>
+  </div>
+
   <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900/95 backdrop-blur text-white px-5 py-2.5 rounded-full text-xs font-medium shadow-xl z-50 hidden"></div>
 
   <!-- Firebase SDKs -->
@@ -2059,7 +2070,8 @@
           <td class="px-3 py-3 text-xs ${isVoid ? 'line-through text-slate-400' : 'text-slate-600'}">${gr.items.map(i => `${escapeHtml(i.name)} (+${i.qty} @฿${fmt(i.unitCost)})`).join(', ')}</td>
           <td class="px-3 py-3 text-right font-bold ${isVoid ? 'line-through text-slate-400' : 'text-brandBlue'}">฿${fmt(gr.totalAmount)}</td>
           <td class="px-3 py-3 text-xs text-slate-500">${escapeHtml(gr.createdBy || '-')}</td>
-          <td class="px-3 py-3 text-right whitespace-nowrap">
+          <td class="px-3 py-3 text-right whitespace-nowrap space-x-1">
+            <button onclick="viewGrDetail(${idx})" title="ดูรายละเอียด" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-solid fa-eye mr-1"></i>ดู</button>
             ${(isAdmin && !isVoid) ? `<button onclick="voidGoodsReceipt(${idx})" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold"><i class="fa-solid fa-ban mr-1"></i>ยกเลิก</button>` : ''}
           </td>
         </tr>`;
@@ -2162,7 +2174,8 @@
           <td class="px-3 py-2.5 text-center text-xs text-slate-600">${m.before} &rarr; <b>${m.after}</b></td>
           <td class="px-3 py-2.5 text-xs ${isVoid ? 'line-through text-slate-400' : ''}"><span class="font-medium">${escapeHtml(m.reason)}</span>${m.note ? ` <span class="text-slate-400">(${escapeHtml(m.note)})</span>` : ''}</td>
           <td class="px-3 py-2.5 text-xs text-slate-500">${escapeHtml(m.user || '-')}</td>
-          <td class="px-3 py-2.5 text-right whitespace-nowrap">
+          <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">
+            <button onclick="viewMovementDetail(${idx})" title="ดูรายละเอียด" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-solid fa-eye"></i></button>
             ${(isAdmin && !isVoid && isManualAdj) ? `<button onclick="voidStockAdjustment(${idx})" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold"><i class="fa-solid fa-ban mr-1"></i>ยกเลิก</button>` : ''}
           </td>
         </tr>`;
@@ -2360,7 +2373,8 @@
           <td class="px-3 py-2.5 text-center font-bold text-xs">${sc.adjustedCount}</td>
           <td class="px-3 py-2.5 text-xs ${isVoid ? 'line-through text-slate-400' : 'text-slate-600'}">${escapeHtml(sc.summary)}</td>
           <td class="px-3 py-2.5 text-xs text-slate-500">${escapeHtml(sc.user || '-')}</td>
-          <td class="px-3 py-2.5 text-right whitespace-nowrap">
+          <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">
+            <button onclick="viewStockCountDetail(${idx})" title="ดูรายละเอียด" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-solid fa-eye mr-1"></i>ดู</button>
             ${(isAdmin && !isVoid) ? `<button onclick="voidStockCount(${idx})" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold"><i class="fa-solid fa-ban mr-1"></i>ยกเลิก</button>` : ''}
           </td>
         </tr>`;
@@ -2821,6 +2835,119 @@
     function closeScanner() {
       if (html5QrCode) html5QrCode.stop().catch(() => {}).finally(() => { html5QrCode = null; });
       closeModal('scannerModal');
+    }
+
+    // ==================== DOCUMENT DETAIL PREVIEW ====================
+    function viewGrDetail(idx) {
+      const gr = state.goodsReceipts[idx];
+      if (!gr) return;
+      const isVoid = gr.status === 'voided';
+      const isAdmin = currentUser && currentUser.role === 'admin';
+      const dateKey = gr.dateKey || gr.date || getDateKeyFromObj(gr);
+      const isClosed = isDayClosedByStockCount(dateKey);
+
+      document.getElementById('docDetailHeader').className = (isVoid ? 'bg-red-600' : 'bg-gradient-to-r from-brandBlue to-brandDarkBlue') + ' text-white px-5 py-4 flex items-center justify-between';
+      document.getElementById('docDetailTitle').innerHTML = `<i class="fa-solid fa-truck-ramp-box mr-1.5"></i>ใบรับสินค้า: ${escapeHtml(gr.docNo)}`;
+
+      const itemsHtml = (gr.items || []).map(i => `
+        <div class="flex justify-between items-center py-1.5 border-b border-slate-100 last:border-0 text-xs">
+          <span class="font-medium text-slate-800 ${isVoid ? 'line-through text-slate-400' : ''}">${escapeHtml(i.name)}</span>
+          <span class="text-right font-mono ${isVoid ? 'line-through text-slate-400' : 'text-slate-700'}">+${i.qty} ชิ้น @฿${fmt(i.unitCost)}</span>
+        </div>`).join('');
+
+      document.getElementById('docDetailBody').innerHTML = `
+        ${isVoid ? `<div class="bg-red-50 border border-red-200 text-red-600 rounded-xl px-3 py-2 text-xs font-bold text-center">*** เอกสารนี้ยกเลิกแล้ว ***<br><span class="font-normal">โดย ${escapeHtml(gr.voidedBy || '-')} (${escapeHtml(gr.voidedAt || '-')})</span></div>` : ''}
+        <div class="bg-slate-50 rounded-2xl p-3 text-xs space-y-1.5 border border-slate-200/70">
+          <div class="flex justify-between"><span class="text-slate-500">เลขที่เอกสาร</span><span class="font-mono font-bold text-slate-800">${escapeHtml(gr.docNo)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">วันที่รับเข้า</span><span class="font-medium">${escapeHtml(gr.date || '-')}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">ซัพพลายเออร์</span><span class="font-medium">${escapeHtml(gr.supplier || '-')}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">ผู้บันทึก</span><span class="font-medium">${escapeHtml(gr.createdBy || '-')}</span></div>
+        </div>
+        <div>
+          <p class="text-xs font-bold text-slate-600 mb-1.5">รายการสินค้าที่รับเข้า (${(gr.items || []).length} รายการ)</p>
+          <div class="bg-white border border-slate-200 rounded-2xl px-3 py-1">${itemsHtml}</div>
+        </div>
+        <div class="flex justify-between items-center pt-1 font-bold text-sm">
+          <span>มูลค่ารวม</span>
+          <span class="text-brandBlue text-base ${isVoid ? 'line-through text-red-500' : ''}">฿${fmt(gr.totalAmount)}</span>
+        </div>
+        ${(!isVoid && isClosed) ? '<p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2"><i class="fa-solid fa-lock mr-1"></i>วันนี้มีใบนับสต๊อกอยู่ จึงไม่สามารถยกเลิกใบรับสินค้านี้ได้</p>' : ''}`;
+
+      document.getElementById('docDetailFooter').innerHTML = `
+        <button onclick="closeModal('docDetailModal')" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-semibold">ปิด</button>
+        ${(isAdmin && !isVoid && !isClosed) ? `<button onclick="closeModal('docDetailModal');voidGoodsReceipt(${idx});" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold"><i class="fa-solid fa-ban mr-1"></i>ยืนยันยกเลิกใบรับ</button>` : ''}`;
+
+      openModal('docDetailModal');
+    }
+
+    function viewMovementDetail(idx) {
+      const m = state.stockMovements[idx];
+      if (!m) return;
+      const isVoid = m.status === 'voided';
+      const isAdmin = currentUser && currentUser.role === 'admin';
+      const reasonStr = String(m.reason || '');
+      const isManualAdj = !reasonStr.startsWith('รับสินค้า') && !reasonStr.startsWith('นับสต๊อก') && !reasonStr.startsWith('คืนสต๊อก') && !reasonStr.startsWith('ยกเลิก');
+      const dateKey = getDateKeyFromObj(m);
+      const isClosed = isDayClosedByStockCount(dateKey);
+
+      document.getElementById('docDetailHeader').className = (isVoid ? 'bg-red-600' : 'bg-gradient-to-r from-brandBlue to-brandDarkBlue') + ' text-white px-5 py-4 flex items-center justify-between';
+      document.getElementById('docDetailTitle').innerHTML = `<i class="fa-solid fa-right-left mr-1.5"></i>รายละเอียดความเคลื่อนไหวสต๊อก`;
+
+      document.getElementById('docDetailBody').innerHTML = `
+        ${isVoid ? `<div class="bg-red-50 border border-red-200 text-red-600 rounded-xl px-3 py-2 text-xs font-bold text-center">*** รายการนี้ยกเลิกแล้ว ***<br><span class="font-normal">โดย ${escapeHtml(m.voidedBy || '-')} (${escapeHtml(m.voidedAt || '-')})</span></div>` : ''}
+        <div class="bg-slate-50 rounded-2xl p-3.5 text-xs space-y-2 border border-slate-200/70">
+          <div class="flex justify-between"><span class="text-slate-500">วันเวลา</span><span class="font-medium">${escapeHtml(m.date || '-')}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">สินค้า</span><span class="font-bold text-slate-800">${escapeHtml(m.name)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">ประเภท / จำนวน</span><span class="font-bold ${m.type === 'add' ? 'text-emerald-600' : 'text-red-600'}">${m.type === 'add' ? 'ปรับเพิ่ม (+)' : 'ปรับลด (-)'} ${m.qty} ชิ้น</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">ยอดก่อน &rarr; หลัง</span><span class="font-mono font-bold">${m.before} &rarr; ${m.after} ชิ้น</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">สาเหตุ</span><span class="font-medium">${escapeHtml(m.reason || '-')}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">หมายเหตุ</span><span class="font-medium">${escapeHtml(m.note || '-')}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">ผู้ดำเนินการ</span><span class="font-medium">${escapeHtml(m.user || '-')}</span></div>
+        </div>
+        ${(isManualAdj && !isVoid && isClosed) ? '<p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2"><i class="fa-solid fa-lock mr-1"></i>วันนี้มีใบนับสต๊อกอยู่ จึงไม่สามารถยกเลิกรายการปรับยอดนี้ได้</p>' : ''}`;
+
+      document.getElementById('docDetailFooter').innerHTML = `
+        <button onclick="closeModal('docDetailModal')" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-semibold">ปิด</button>
+        ${(isAdmin && !isVoid && isManualAdj && !isClosed) ? `<button onclick="closeModal('docDetailModal');voidStockAdjustment(${idx});" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold"><i class="fa-solid fa-ban mr-1"></i>ยืนยันยกเลิก</button>` : ''}`;
+
+      openModal('docDetailModal');
+    }
+
+    function viewStockCountDetail(idx) {
+      const sc = state.stockCounts[idx];
+      if (!sc) return;
+      const isVoid = sc.status === 'voided';
+      const isAdmin = currentUser && currentUser.role === 'admin';
+
+      document.getElementById('docDetailHeader').className = (isVoid ? 'bg-red-600' : 'bg-gradient-to-r from-brandBlue to-brandDarkBlue') + ' text-white px-5 py-4 flex items-center justify-between';
+      document.getElementById('docDetailTitle').innerHTML = `<i class="fa-solid fa-clipboard-check mr-1.5"></i>ใบนับสต๊อก (${escapeHtml(sc.period)})`;
+
+      const changesHtml = (sc.changes && sc.changes.length)
+        ? sc.changes.map(ch => `
+          <div class="flex justify-between items-center py-1.5 border-b border-slate-100 last:border-0 text-xs">
+            <span class="font-medium text-slate-800 ${isVoid ? 'line-through text-slate-400' : ''}">${escapeHtml(ch.name)}</span>
+            <span class="font-bold font-mono ${ch.diff > 0 ? 'text-emerald-600' : 'text-red-600'}">${ch.diff > 0 ? '+' : ''}${ch.diff} ชิ้น</span>
+          </div>`).join('')
+        : `<p class="text-xs text-slate-500 py-2 text-center">${escapeHtml(sc.summary || 'ยอดตรงทั้งหมด')}</p>`;
+
+      document.getElementById('docDetailBody').innerHTML = `
+        ${isVoid ? `<div class="bg-red-50 border border-red-200 text-red-600 rounded-xl px-3 py-2 text-xs font-bold text-center">*** ใบนับสต๊อกนี้ยกเลิกแล้ว ***<br><span class="font-normal">โดย ${escapeHtml(sc.voidedBy || '-')} (${escapeHtml(sc.voidedAt || '-')})</span></div>` : ''}
+        <div class="bg-slate-50 rounded-2xl p-3 text-xs space-y-1.5 border border-slate-200/70">
+          <div class="flex justify-between"><span class="text-slate-500">วันเวลาที่นับ</span><span class="font-medium">${escapeHtml(sc.date || '-')}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">รอบการนับ</span><span class="font-bold text-brandBlue">${escapeHtml(sc.period)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">รายการที่ปรับยอด</span><span class="font-bold">${sc.adjustedCount || 0} รายการ</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">ผู้นับ</span><span class="font-medium">${escapeHtml(sc.user || '-')}</span></div>
+        </div>
+        <div>
+          <p class="text-xs font-bold text-slate-600 mb-1.5">รายละเอียดผลต่าง</p>
+          <div class="bg-white border border-slate-200 rounded-2xl px-3 py-1">${changesHtml}</div>
+        </div>`;
+
+      document.getElementById('docDetailFooter').innerHTML = `
+        <button onclick="closeModal('docDetailModal')" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-semibold">ปิด</button>
+        ${(isAdmin && !isVoid) ? `<button onclick="closeModal('docDetailModal');voidStockCount(${idx});" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold"><i class="fa-solid fa-ban mr-1"></i>ยืนยันยกเลิกใบนับ</button>` : ''}`;
+
+      openModal('docDetailModal');
     }
 
     // ==================== HELPERS ====================
